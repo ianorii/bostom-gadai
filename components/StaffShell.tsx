@@ -1,46 +1,75 @@
-// Kerangka navigasi operasional staf (sidebar merah tetap, drawer mobile, dan top bar statis).
+// Kerangka navigasi operasional staf (sidebar merah tetap, drawer mobile, dan top bar dari sesi database).
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+
+interface StaffInfo {
+  staffId: number;
+  outletId: number;
+  username: string;
+  fullName: string;
+  role: string;
+  outletName: string;
+  lastLoginAt: string | null;
+}
 
 interface StaffShellProps {
   children: ReactNode;
-  defaultOutlet?: string;
-  /** Value of the active outlet when controlled by a parent page. */
-  selectedOutlet?: string;
-  /** Callback kept for backward compatibility if a page re-enables outlet switching. */
-  onOutletChange?: (outlet: string) => void;
 }
 
-const outletLabels: Record<string, string> = {
-  all: "Semua Outlet (Kantor Pusat)",
-  jaksel: "Outlet Jakarta Selatan — Kemang",
-  bandung: "Outlet Bandung — Dago",
-  surabaya: "Outlet Surabaya — Kertajaya",
-};
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "--";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
-export default function StaffShell({
-  children,
-  defaultOutlet = "all",
-  selectedOutlet,
-}: StaffShellProps) {
+function formatLoginTime(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export default function StaffShell({ children }: StaffShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [staff, setStaff] = useState<StaffInfo | null>(null);
 
-  const outletKey = selectedOutlet ?? defaultOutlet;
-  const outletLabel = outletLabels[outletKey] ?? outletLabels.all;
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { staff?: StaffInfo | null } | null) => {
+        if (!active) return;
+        setStaff(data?.staff ?? null);
+      })
+      .catch(() => {
+        if (active) setStaff(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    router.push("/");
+  };
 
   const navLinkClass = (href: string) =>
     pathname === href
       ? "flex items-center gap-md px-md py-sm rounded-md bg-[#F9B826] text-[#1C1917] font-semibold"
       : "flex items-center gap-md px-md py-sm rounded-md text-white/85 hover:bg-[#A91E1E] hover:text-white transition-colors duration-state-change";
-
-  const pengaduanActive = pathname === "/pengaduan";
-  const pengaduanClass = pengaduanActive
-    ? "flex items-center justify-between px-md py-sm rounded-md bg-[#F9B826] text-[#1C1917] font-semibold"
-    : "flex items-center justify-between px-md py-sm rounded-md text-white/85 hover:bg-[#A91E1E] hover:text-white transition-colors duration-state-change";
 
   const sidebarContent = (onNavigate?: () => void) => (
     <div className="flex flex-col justify-between h-full p-lg bg-[#C62828] text-white">
@@ -105,44 +134,38 @@ export default function StaffShell({
             <Link
               href="/pengaduan"
               onClick={onNavigate}
-              className={pengaduanClass}
+              className={navLinkClass("/pengaduan")}
             >
-              <span className="flex items-center gap-md">
-                <span className="material-symbols-outlined text-title-md">
-                  support_agent
-                </span>
-                <span className="font-label text-label-lg">Pengaduan</span>
+              <span className="material-symbols-outlined text-title-md">
+                support_agent
               </span>
-              {/* Invert the counter badge when Pengaduan itself sits on the active yellow pill. */}
-              <span
-                role="status"
-                className={
-                  pengaduanActive
-                    ? "inline-flex items-center justify-center px-sm py-xs rounded-full bg-[#1C1917] text-[#F9B826]"
-                    : "inline-flex items-center justify-center px-sm py-xs rounded-full bg-[#F9B826] text-[#1C1917]"
-                }
-              >
-                <span className="font-label text-label-sm">3</span>
-              </span>
+              <span className="font-label text-label-lg">Pengaduan</span>
             </Link>
           </div>
         </nav>
       </div>
 
       <div className="pt-lg border-t border-white/20">
-        <Link
-          href="/"
-          onClick={onNavigate}
-          className="flex items-center gap-md px-md py-sm rounded-md text-white/85 hover:bg-[#A91E1E] hover:text-white transition-colors duration-state-change"
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate?.();
+            handleLogout();
+          }}
+          className="w-full flex items-center gap-md px-md py-sm rounded-md text-white/85 hover:bg-[#A91E1E] hover:text-white transition-colors duration-state-change"
         >
           <span className="material-symbols-outlined text-title-md">
             logout
           </span>
           <span className="font-label text-label-lg">Keluar</span>
-        </Link>
+        </button>
       </div>
     </div>
   );
+
+  const outletDisplay = staff?.outletName ?? "Belum login";
+  const staffDisplay = staff?.fullName ?? "Staf";
+  const lastLoginDisplay = formatLoginTime(staff?.lastLoginAt ?? null);
 
   return (
     <div className="min-h-screen flex bg-[#FAF9F6] text-[#1C1917] font-body antialiased overflow-x-clip">
@@ -171,7 +194,7 @@ export default function StaffShell({
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-60 min-h-screen bg-[#FAF9F6]">
-        {/* Static outlet label in the top bar; staff cannot switch branches from the header. */}
+        {/* Static outlet label in the top bar; populated from the active staff session. */}
         <header className="sticky top-0 z-30 h-16 bg-white border-b-2 border-[#F9B826] px-4 sm:px-xl flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 sm:gap-md min-w-0">
             <button
@@ -190,21 +213,23 @@ export default function StaffShell({
                 store
               </span>
               <span className="font-label text-sm sm:text-label-lg text-[#1C1917] truncate">
-                {outletLabel}
+                {outletDisplay}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3 sm:gap-lg shrink-0">
-            <span className="font-body text-body-sm text-[#57534E] hidden xl:inline">
-              Login terakhir: 21 Des 2026, 08:15 WIB
-            </span>
+            {lastLoginDisplay && (
+              <span className="font-body text-body-sm text-[#57534E] hidden xl:inline">
+                Login terakhir: {lastLoginDisplay}
+              </span>
+            )}
             <div className="flex items-center gap-2 px-2 sm:px-md py-xs rounded-full bg-[#F5F4F0] border border-[#E7E5E4]">
               <span className="w-7 h-7 rounded-full bg-[#C62828] text-white flex items-center justify-center font-label text-label-md shrink-0">
-                RP
+                {staff ? getInitials(staff.fullName) : "--"}
               </span>
               <span className="font-label text-label-lg text-[#1C1917] hidden sm:inline">
-                Raka Pratama
+                {staffDisplay}
               </span>
             </div>
           </div>

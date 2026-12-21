@@ -1,8 +1,20 @@
-// Halaman wizard 4 langkah untuk menginput transaksi gadai baru dan menampilkan ringkasan langsung.
+// Halaman wizard 4 langkah untuk menyimpan transaksi gadai baru ke MySQL dan mencetak struk.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import StaffShell from "@/components/StaffShell";
+
+interface CategoryOption {
+  id: number;
+  name: string;
+}
+
+interface SavedTransaction {
+  id: number;
+  noTransaksi: string;
+  outletName: string;
+  staffName: string;
+}
 
 const stepLabels = [
   { step: 1, label: "Data nasabah" },
@@ -11,41 +23,74 @@ const stepLabels = [
   { step: 4, label: "Konfirmasi" },
 ];
 
+const formatRupiah = (amount: number) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+const parseDigits = (value: string) => Number(value.replace(/\D/g, "")) || 0;
+
 export default function GadaiBaruPage() {
   const [step, setStep] = useState(1);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [successOpen, setSuccessOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [savedTx, setSavedTx] = useState<SavedTransaction | null>(null);
 
-  useEffect(() => {
-    if (!previewOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPreviewOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewOpen]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
 
   // Step 1
-  const [nik, setNik] = useState("3174051208940003");
-  const [nama, setNama] = useState("Budi Santoso");
-  const [hp, setHp] = useState("0812-3456-7890");
-  const [alamat, setAlamat] = useState(
-    "Jl. Bangka Raya No. 18, Kemang, Jakarta Selatan 12730"
-  );
+  const [nik, setNik] = useState("");
+  const [nama, setNama] = useState("");
+  const [hp, setHp] = useState("");
+  const [alamat, setAlamat] = useState("");
   const [nikErr, setNikErr] = useState("");
   const [namaErr, setNamaErr] = useState("");
 
   // Step 2
-  const [kategoriMerk, setKategoriMerk] = useState("Handphone · Apple");
-  const [namaItem, setNamaItem] = useState("iPhone 15 Pro 256GB");
-  const [imei, setImei] = useState("358910248819204");
-  const [kelengkapan, setKelengkapan] = useState(
-    "Fullset (Unit, Dus, Kabel USB-C)"
-  );
+  const [categoryId, setCategoryId] = useState("");
+  const [itemType, setItemType] = useState("");
+  const [brand, setBrand] = useState("");
+  const [namaItem, setNamaItem] = useState("");
+  const [imei, setImei] = useState("");
+  const [kelengkapan, setKelengkapan] = useState("");
   const [itemErr, setItemErr] = useState("");
 
   // Step 3
-  const [pinjaman, setPinjaman] = useState("Rp 9.000.000");
-  const [tempo, setTempo] = useState("2027-01-20");
+  const [taksiranInput, setTaksiranInput] = useState("");
+  const [pinjamanInput, setPinjamanInput] = useState("");
+  const [biayaInput, setBiayaInput] = useState("");
+  const [tempo, setTempo] = useState("");
+
+  useEffect(() => {
+    fetch("/api/master/cek-pinjaman")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { categories?: CategoryOption[] } | null) => {
+        const list = data?.categories ?? [];
+        setCategories(list);
+        if (list[0]) setCategoryId(String(list[0].id));
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!previewOpen && !successOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPreviewOpen(false);
+        setSuccessOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewOpen, successOpen]);
+
+  const taksiranNum = parseDigits(taksiranInput);
+  const pinjamanNum = parseDigits(pinjamanInput);
+  const biayaNum = parseDigits(biayaInput);
 
   // Append T00:00:00 so date-only strings parse in local time instead of shifting under UTC.
   const formattedTempo = tempo
@@ -78,8 +123,76 @@ export default function GadaiBaruPage() {
     setStep(3);
   };
 
+  const handleReset = () => {
+    setSuccessOpen(false);
+    setSavedTx(null);
+    setSubmitError("");
+    setStep(1);
+    setNik("");
+    setNama("");
+    setHp("");
+    setAlamat("");
+    setItemType("");
+    setBrand("");
+    setNamaItem("");
+    setImei("");
+    setKelengkapan("");
+    setTaksiranInput("");
+    setPinjamanInput("");
+    setBiayaInput("");
+    setTempo("");
+    setNikErr("");
+    setNamaErr("");
+    setItemErr("");
+  };
+
+  const handlePrintReceipt = async () => {
+    setSubmitError("");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nik: nik.trim(),
+          nama: nama.trim(),
+          hp: hp.trim(),
+          alamat: alamat.trim(),
+          categoryId: Number(categoryId) || undefined,
+          itemType: itemType.trim(),
+          brand: brand.trim(),
+          modelName: namaItem.trim(),
+          imei: imei.trim(),
+          kelengkapan: kelengkapan.trim(),
+          taksiranMaks: taksiranNum,
+          pinjamanPokok: pinjamanNum,
+          biayaAdminJasa: biayaNum,
+          tanggalJatuhTempo: tempo,
+        }),
+      });
+      const data = (await res.json()) as {
+        transaction?: SavedTransaction;
+        error?: string;
+      };
+      if (!res.ok || !data.transaction) {
+        setSubmitError(data.error ?? "Gagal menyimpan transaksi ke database.");
+        return;
+      }
+      setSavedTx(data.transaction);
+      window.print();
+      setPreviewOpen(false);
+      setSuccessOpen(true);
+    } catch {
+      setSubmitError("Tidak dapat terhubung ke server.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const displayTxCode = savedTx?.noTransaksi ?? "DRAFT";
+
   return (
-    <StaffShell defaultOutlet="jaksel">
+    <StaffShell>
       <main className="p-4 sm:p-xl flex flex-col gap-xl w-full">
         <div>
           <h1 className="font-headline text-headline-lg text-on-surface">
@@ -192,7 +305,7 @@ export default function GadaiBaruPage() {
                     </span>
                     <input
                       type="tel"
-                      placeholder="Contoh: 0812-3456-7890"
+                      placeholder="Masukkan nomor WhatsApp"
                       value={hp}
                       onChange={(e) => setHp(e.target.value)}
                       className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
@@ -204,7 +317,7 @@ export default function GadaiBaruPage() {
                     </span>
                     <div className="flex items-center justify-between rounded-lg border border-dashed border-outline bg-surface-container-low px-md py-sm">
                       <span className="font-body text-body-sm text-on-surface-variant truncate">
-                        {nama ? "ktp_nasabah.jpg" : "Belum ada file dipilih"}
+                        Belum ada file dipilih
                       </span>
                       <button
                         type="button"
@@ -247,12 +360,42 @@ export default function GadaiBaruPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
                   <label className="flex flex-col gap-xs">
                     <span className="font-label text-label-md text-on-surface">
-                      Kategori &amp; merk
+                      Kategori
+                    </span>
+                    <select
+                      value={categoryId}
+                      onChange={(e) => setCategoryId(e.target.value)}
+                      className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                    >
+                      <option value="">-- Pilih Kategori --</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={String(cat.id)}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-xs">
+                    <span className="font-label text-label-md text-on-surface">
+                      Tipe
                     </span>
                     <input
                       type="text"
-                      value={kategoriMerk}
-                      onChange={(e) => setKategoriMerk(e.target.value)}
+                      placeholder="Contoh: Smartphone"
+                      value={itemType}
+                      onChange={(e) => setItemType(e.target.value)}
+                      className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-xs">
+                    <span className="font-label text-label-md text-on-surface">
+                      Merk
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Masukkan merk barang"
+                      value={brand}
+                      onChange={(e) => setBrand(e.target.value)}
                       className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                     />
                   </label>
@@ -262,6 +405,7 @@ export default function GadaiBaruPage() {
                     </span>
                     <input
                       type="text"
+                      placeholder="Masukkan model/nama item"
                       value={namaItem}
                       onChange={(e) => {
                         setNamaItem(e.target.value);
@@ -285,6 +429,7 @@ export default function GadaiBaruPage() {
                     </span>
                     <input
                       type="text"
+                      placeholder="Masukkan IMEI / SN"
                       value={imei}
                       onChange={(e) => setImei(e.target.value)}
                       className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
@@ -296,6 +441,7 @@ export default function GadaiBaruPage() {
                     </span>
                     <input
                       type="text"
+                      placeholder="Contoh: Unit, Dus, Charger"
                       value={kelengkapan}
                       onChange={(e) => setKelengkapan(e.target.value)}
                       className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
@@ -329,35 +475,41 @@ export default function GadaiBaruPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
                   <label className="flex flex-col gap-xs">
                     <span className="font-label text-label-md text-on-surface">
-                      Nilai taksiran maksimum
+                      Nilai taksiran maksimum (Rp)
                     </span>
                     <input
                       type="text"
-                      readOnly
-                      value="Rp 9.500.000"
-                      className="rounded-lg border border-outline-variant bg-surface-container px-md py-sm font-mono text-mono-sm text-on-surface"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-xs">
-                    <span className="font-label text-label-md text-on-surface">
-                      Jumlah pinjaman disetujui
-                    </span>
-                    <input
-                      type="text"
-                      value={pinjaman}
-                      onChange={(e) => setPinjaman(e.target.value)}
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={taksiranInput}
+                      onChange={(e) => setTaksiranInput(e.target.value)}
                       className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                     />
                   </label>
                   <label className="flex flex-col gap-xs">
                     <span className="font-label text-label-md text-on-surface">
-                      Biaya admin &amp; sewa modal (30 hari)
+                      Jumlah pinjaman disetujui (Rp)
                     </span>
                     <input
                       type="text"
-                      readOnly
-                      value="Rp 450.000"
-                      className="rounded-lg border border-outline-variant bg-surface-container px-md py-sm font-mono text-mono-sm text-on-surface"
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={pinjamanInput}
+                      onChange={(e) => setPinjamanInput(e.target.value)}
+                      className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-xs">
+                    <span className="font-label text-label-md text-on-surface">
+                      Biaya admin &amp; sewa modal (Rp)
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={biayaInput}
+                      onChange={(e) => setBiayaInput(e.target.value)}
+                      className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                     />
                   </label>
                   <label className="flex flex-col gap-xs">
@@ -412,7 +564,7 @@ export default function GadaiBaruPage() {
                       Barang jaminan
                     </span>
                     <span className="font-label text-label-lg text-on-surface">
-                      {namaItem || "—"}
+                      {`${brand} ${namaItem}`.trim() || "—"}
                     </span>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
@@ -420,7 +572,7 @@ export default function GadaiBaruPage() {
                       Pinjaman pokok
                     </span>
                     <span className="font-label text-label-lg text-on-surface tabular-nums">
-                      {pinjaman || "—"}
+                      {formatRupiah(pinjamanNum)}
                     </span>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
@@ -428,7 +580,7 @@ export default function GadaiBaruPage() {
                       Biaya admin &amp; jasa
                     </span>
                     <span className="font-label text-label-lg text-on-surface tabular-nums">
-                      Rp 450.000
+                      {formatRupiah(biayaNum)}
                     </span>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2 pt-sm border-t border-outline-variant">
@@ -470,16 +622,10 @@ export default function GadaiBaruPage() {
                 Ringkasan gadai
               </h3>
               <span className="font-mono text-mono-sm text-primary">
-                GD-2612-0301
+                {displayTxCode}
               </span>
             </div>
             <div className="flex flex-col gap-sm text-body-sm">
-              <div className="flex justify-between gap-2">
-                <span className="text-on-surface-variant">Outlet</span>
-                <span className="font-label text-on-surface text-right">
-                  Jakarta Selatan
-                </span>
-              </div>
               <div className="flex justify-between gap-2">
                 <span className="text-on-surface-variant">Nasabah</span>
                 <span className="font-label text-on-surface text-right">
@@ -489,19 +635,19 @@ export default function GadaiBaruPage() {
               <div className="flex justify-between gap-2">
                 <span className="text-on-surface-variant">Barang</span>
                 <span className="font-label text-on-surface text-right">
-                  {namaItem || "—"}
+                  {`${brand} ${namaItem}`.trim() || "—"}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-on-surface-variant">Taksiran</span>
                 <span className="font-label text-on-surface tabular-nums">
-                  Rp 9.500.000
+                  {formatRupiah(taksiranNum)}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-on-surface-variant">Pinjaman</span>
                 <span className="font-label text-primary tabular-nums">
-                  {pinjaman || "—"}
+                  {formatRupiah(pinjamanNum)}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
@@ -509,7 +655,7 @@ export default function GadaiBaruPage() {
                   Biaya (30 hari)
                 </span>
                 <span className="font-label text-on-surface tabular-nums">
-                  Rp 450.000
+                  {formatRupiah(biayaNum)}
                 </span>
               </div>
               <div className="flex justify-between gap-2 pt-sm border-t border-outline-variant">
@@ -533,13 +679,227 @@ export default function GadaiBaruPage() {
         </div>
       </main>
 
-      {/* Receipt preview modal styled to match the Cek Taksiran modal */}
+      {/* Thermal-style receipt preview modal with barcode */}
       {previewOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="struk-title"
           onClick={() => setPreviewOpen(false)}
+          className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white border border-[#E7E5E4] rounded-xl shadow-xl overflow-hidden load-reveal my-auto"
+          >
+            <div className="px-5 py-3.5 bg-[#FAF9F6] border-b border-[#E7E5E4] flex items-center justify-between">
+              <h3
+                id="struk-title"
+                className="font-title text-title-md text-[#1C1917]"
+              >
+                Pratinjau Struk Gadai
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Tutup pratinjau struk"
+                className="w-8 h-8 rounded-md bg-white border border-[#E7E5E4] text-[#57534E] hover:text-[#1C1917] flex items-center justify-center"
+              >
+                <span className="material-symbols-outlined text-[18px]">
+                  close
+                </span>
+              </button>
+            </div>
+
+            <div className="p-6 bg-white font-mono text-xs text-[#1C1917] flex flex-col gap-4">
+              <div className="text-center flex flex-col items-center gap-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-sm bg-[#F9B826] text-[#1C1917] flex items-center justify-center font-display font-bold text-[10px]">
+                    BG
+                  </span>
+                  <span className="font-display font-bold text-base tracking-tight">
+                    Bostom <span className="text-[#C62828]">Gadai</span>
+                  </span>
+                </div>
+                {savedTx && (
+                  <p className="text-[11px] text-[#57534E] font-body">
+                    {savedTx.outletName}
+                  </p>
+                )}
+              </div>
+
+              <div className="border-t border-dashed border-[#D6D3D1]" />
+
+              <div className="flex flex-col gap-1">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">No. Transaksi</span>
+                  <span className="font-semibold text-[#C62828]">
+                    {displayTxCode}
+                  </span>
+                </div>
+                {savedTx && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[#57534E]">Petugas</span>
+                    <span>{savedTx.staffName}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-dashed border-[#D6D3D1]" />
+
+              <div className="flex flex-col gap-1">
+                <span className="font-semibold uppercase text-[10px] tracking-wider text-[#57534E] mb-0.5">
+                  Data Nasabah
+                </span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">Nama</span>
+                  <span className="text-right font-semibold">{nama || "—"}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">NIK</span>
+                  <span className="text-right">{nik || "—"}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">No. HP</span>
+                  <span className="text-right">{hp || "—"}</span>
+                </div>
+              </div>
+
+              <div className="border-t border-dashed border-[#D6D3D1]" />
+
+              <div className="flex flex-col gap-1">
+                <span className="font-semibold uppercase text-[10px] tracking-wider text-[#57534E] mb-0.5">
+                  Barang Jaminan
+                </span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">Merk / Tipe</span>
+                  <span className="text-right">
+                    {`${brand} ${itemType}`.trim() || "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">Item</span>
+                  <span className="text-right font-semibold">
+                    {namaItem || "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">IMEI/SN</span>
+                  <span className="text-right">{imei || "—"}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">Kelengkapan</span>
+                  <span className="text-right">{kelengkapan || "—"}</span>
+                </div>
+              </div>
+
+              <div className="border-t border-dashed border-[#D6D3D1]" />
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">Taksiran Maks.</span>
+                  <span className="tabular-nums">
+                    {formatRupiah(taksiranNum)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2 text-sm font-bold text-[#1C1917]">
+                  <span>Pinjaman Pokok</span>
+                  <span className="tabular-nums text-[#C62828]">
+                    {formatRupiah(pinjamanNum)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#57534E]">Biaya (30 hari)</span>
+                  <span className="tabular-nums">{formatRupiah(biayaNum)}</span>
+                </div>
+                <div className="flex justify-between gap-2 pt-2 border-t border-dashed border-[#D6D3D1] font-semibold">
+                  <span>Jatuh Tempo</span>
+                  <span className="tabular-nums">{formattedTempo}</span>
+                </div>
+              </div>
+
+              {/* Inline SVG barcode for receipt preview realism */}
+              <div className="pt-2 flex flex-col items-center gap-1">
+                <svg
+                  width="180"
+                  height="36"
+                  viewBox="0 0 180 36"
+                  aria-label={`Barcode ${displayTxCode}`}
+                  className="text-[#1C1917]"
+                >
+                  {[
+                    2, 4, 8, 2, 12, 3, 18, 2, 22, 5, 30, 2, 35, 3, 42, 4, 49,
+                    2, 54, 6, 63, 2, 68, 3, 75, 2, 80, 5, 89, 2, 94, 3, 100, 4,
+                    108, 2, 113, 6, 122, 2, 128, 3, 134, 4, 142, 2, 147, 5, 155,
+                    2, 160, 4, 168, 3, 174, 4,
+                  ].reduce<ReactNode[]>((acc, val, idx, arr) => {
+                    if (idx % 2 === 0) {
+                      acc.push(
+                        <rect
+                          key={idx}
+                          x={val}
+                          y={0}
+                          width={arr[idx + 1]}
+                          height={36}
+                          fill="currentColor"
+                        />
+                      );
+                    }
+                    return acc;
+                  }, [])}
+                </svg>
+                <span className="text-[10px] tracking-[0.2em] text-[#57534E]">
+                  {displayTxCode}
+                </span>
+              </div>
+
+              {submitError && (
+                <p
+                  role="alert"
+                  className="rounded-md bg-[#FEF2F2] text-[#991B1B] px-3 py-2 text-xs font-body font-medium"
+                >
+                  {submitError}
+                </p>
+              )}
+
+              <p className="text-[10px] text-center text-[#57534E] font-body leading-relaxed">
+                Simpan struk ini sebagai bukti sah transaksi gadai. Hubungi
+                outlet sebelum tanggal jatuh tempo untuk perpanjangan atau
+                pelunasan.
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5 bg-[#FAF9F6] border-t border-[#E7E5E4] flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                className="px-4 py-2 rounded-md border border-[#D6D3D1] bg-white text-[#1C1917] hover:bg-[#F5F4F0] text-xs font-semibold transition-colors"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handlePrintReceipt}
+                className="btn-primary-craft inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-[#C62828] text-white hover:bg-[#A91E1E] disabled:opacity-60 text-xs font-semibold"
+              >
+                <span className="material-symbols-outlined text-[16px]">
+                  print
+                </span>
+                <span>{saving ? "Menyimpan..." : "Cetak"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation popup styled like the Cek Taksiran modal after printing */}
+      {successOpen && savedTx && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gadai-sukses-title"
+          onClick={() => setSuccessOpen(false)}
           className="fixed inset-0 z-50 bg-on-surface/45 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-xl"
         >
           <div
@@ -547,15 +907,20 @@ export default function GadaiBaruPage() {
             className="surface-card bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-lg w-full p-6 sm:p-2xl flex flex-col gap-lg load-reveal"
           >
             <div className="flex items-center justify-between">
-              <h3
-                id="struk-title"
-                className="font-headline text-headline-md text-on-surface"
-              >
-                Pratinjau struk gadai
-              </h3>
+              <div className="flex items-center gap-2.5">
+                <span className="material-symbols-outlined text-[24px] text-status-success-text">
+                  check_circle
+                </span>
+                <h3
+                  id="gadai-sukses-title"
+                  className="font-headline text-headline-md text-on-surface"
+                >
+                  Pinjaman berhasil ditambahkan
+                </h3>
+              </div>
               <button
                 type="button"
-                onClick={() => setPreviewOpen(false)}
+                onClick={() => setSuccessOpen(false)}
                 aria-label="Tutup dialog"
                 className="w-9 h-9 rounded-full bg-surface-container text-on-surface hover:bg-surface-container-high flex items-center justify-center"
               >
@@ -568,42 +933,22 @@ export default function GadaiBaruPage() {
             <div className="bg-surface-container-low border border-outline-variant rounded-xl p-lg flex flex-col gap-md">
               <div className="flex items-center justify-between gap-md">
                 <span className="font-body text-body-md text-on-surface-variant">
-                  Pinjaman pokok
+                  Total pinjaman
                 </span>
                 <span className="font-headline text-headline-md text-primary tabular-nums shrink-0">
-                  {pinjaman || "—"}
+                  {formatRupiah(pinjamanNum)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-md pt-sm border-t border-outline-variant text-sm">
                 <span className="text-on-surface-variant">No. transaksi</span>
                 <span className="font-mono font-semibold text-on-surface">
-                  GD-2612-0301
+                  {savedTx.noTransaksi}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-md text-sm">
                 <span className="text-on-surface-variant">Nasabah</span>
                 <span className="font-label text-on-surface text-right">
                   {nama || "—"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-md text-sm">
-                <span className="text-on-surface-variant">Barang jaminan</span>
-                <span className="font-label text-on-surface text-right">
-                  {namaItem || "—"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-md text-sm">
-                <span className="text-on-surface-variant">IMEI / SN</span>
-                <span className="font-mono text-on-surface text-right">
-                  {imei || "—"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-md pt-sm border-t border-outline-variant text-sm">
-                <span className="text-on-surface-variant">
-                  Biaya admin &amp; jasa (30 hari)
-                </span>
-                <span className="font-title text-title-md text-on-surface tabular-nums shrink-0">
-                  Rp 450.000
                 </span>
               </div>
               <div className="flex items-center justify-between gap-md text-sm">
@@ -619,28 +964,25 @@ export default function GadaiBaruPage() {
                 info
               </span>
               <p className="font-body text-body-sm text-on-accent-yellow text-balance">
-                Simpan struk ini sebagai bukti sah transaksi gadai di Outlet
-                Jakarta Selatan — Kemang.
+                Transaksi telah disimpan ke database dan struk gadai siap
+                diserahkan kepada nasabah.
               </p>
             </div>
 
             <div className="flex items-center justify-end gap-md pt-xs">
               <button
                 type="button"
-                onClick={() => setPreviewOpen(false)}
+                onClick={handleReset}
                 className="px-xl py-2 rounded-md bg-surface-container-lowest text-primary border border-primary hover:bg-primary-container font-label text-label-lg transition-colors"
               >
-                Tutup
+                Buat transaksi baru
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="btn-primary-craft inline-flex items-center gap-sm px-xl py-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg"
+                onClick={() => setSuccessOpen(false)}
+                className="btn-primary-craft px-xl py-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg"
               >
-                <span className="material-symbols-outlined text-title-md">
-                  print
-                </span>
-                <span>Cetak</span>
+                Selesai
               </button>
             </div>
           </div>

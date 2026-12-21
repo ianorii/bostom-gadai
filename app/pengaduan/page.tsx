@@ -1,10 +1,21 @@
-// Halaman Form Pelaporan internal untuk mengirim pengaduan dan melampirkan file bukti.
+// Halaman Form Pelaporan internal yang memuat cabang dan menyimpan laporan ke database MySQL.
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import StaffShell from "@/components/StaffShell";
 
 type TipePengajuan = "Indikasi Kecurangan" | "Proses Kerja" | "Lainnya";
+
+interface OutletOption {
+  id: number;
+  name: string;
+}
 
 const tipeOptions: TipePengajuan[] = [
   "Indikasi Kecurangan",
@@ -12,25 +23,31 @@ const tipeOptions: TipePengajuan[] = [
   "Lainnya",
 ];
 
-const cabangOptions = [
-  "Outlet Jakarta Selatan — Kemang",
-  "Outlet Bandung — Dago",
-  "Outlet Surabaya — Kertajaya",
-];
-
 export default function PengaduanPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [outlets, setOutlets] = useState<OutletOption[]>([]);
   const [nik, setNik] = useState("");
   const [namaPelapor, setNamaPelapor] = useState("");
-  const [namaCabang, setNamaCabang] = useState("");
+  const [outletId, setOutletId] = useState("");
   const [tipePengajuan, setTipePengajuan] = useState<TipePengajuan>(
     "Indikasi Kecurangan"
   );
   const [deskripsi, setDeskripsi] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/outlets")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { outlets?: OutletOption[] } | null) => {
+        setOutlets(data?.outlets ?? []);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files ? Array.from(e.target.files) : [];
@@ -44,14 +61,14 @@ export default function PengaduanPage() {
     setFiles((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
 
     if (!nik.trim()) nextErrors.nik = "NIK wajib diisi.";
     if (!namaPelapor.trim())
       nextErrors.namaPelapor = "Nama pelapor wajib diisi.";
-    if (!namaCabang) nextErrors.namaCabang = "Pilih nama cabang terlebih dahulu.";
+    if (!outletId) nextErrors.outletId = "Pilih nama cabang terlebih dahulu.";
     if (!deskripsi.trim()) nextErrors.deskripsi = "Deskripsi laporan wajib diisi.";
 
     setErrors(nextErrors);
@@ -60,30 +77,73 @@ export default function PengaduanPage() {
       return;
     }
 
-    // Client-side reference code placeholder until connected to a reporting API.
-    const code = `LAP-${String(Math.floor(1000 + Math.random() * 9000))}`;
-    setSubmittedRef(code);
+    setSubmitError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/complaints", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nik: nik.trim(),
+          namaPelapor: namaPelapor.trim(),
+          outletId: Number(outletId),
+          tipePengajuan,
+          deskripsi: deskripsi.trim(),
+          attachments: files.map((f) => ({
+            fileName: f.name,
+            mimeType: f.type,
+          })),
+        }),
+      });
+      const data = (await res.json()) as {
+        reportCode?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.reportCode) {
+        setSubmitError(data.error ?? "Gagal mengirim laporan ke database.");
+        return;
+      }
+      setSubmittedRef(data.reportCode);
+    } catch {
+      setSubmitError("Tidak dapat terhubung ke server.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleReset = () => {
     setNik("");
     setNamaPelapor("");
-    setNamaCabang("");
+    setOutletId("");
     setTipePengajuan("Indikasi Kecurangan");
     setDeskripsi("");
     setFiles([]);
     setErrors({});
+    setSubmitError("");
     setSubmittedRef(null);
   };
 
   return (
-    <StaffShell defaultOutlet="all">
+    <StaffShell>
       <main className="p-4 sm:p-xl flex flex-col gap-lg w-full">
         <div>
           <h1 className="font-headline text-headline-lg text-[#1C1917]">
             Pengaduan &amp; Pelaporan
           </h1>
+          <p className="font-body text-body-md text-[#57534E] mt-0.5">
+            Laporkan indikasi kecurangan, kendala proses kerja, atau masukan
+            lainnya secara langsung.
+          </p>
         </div>
+
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-md bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] px-4 py-3 text-sm font-medium"
+          >
+            {submitError}
+          </div>
+        )}
 
         {submittedRef && (
           <div
@@ -96,11 +156,11 @@ export default function PengaduanPage() {
               </span>
               <div>
                 <span className="font-label text-label-lg">
-                  Laporan {submittedRef} berhasil dikirim
+                  Laporan {submittedRef} berhasil disimpan
                 </span>
                 <p className="font-body text-body-sm">
-                  Terima kasih, laporan Anda akan segera ditinjau oleh tim
-                  terkait.
+                  Terima kasih, laporan Anda telah tercatat di database dan akan
+                  segera ditinjau.
                 </p>
               </div>
             </div>
@@ -116,20 +176,25 @@ export default function PengaduanPage() {
 
         {/* Form Pelaporan Card */}
         <section className="surface-card bg-white border border-[#E7E5E4] rounded-xl overflow-hidden">
-          {/* Card Header */}
           <div className="bg-[#C62828] px-6 py-4 flex items-center justify-between gap-4">
             <h2 className="font-headline text-headline-md text-white">
               Form Pelaporan
             </h2>
+            <span
+              aria-hidden="true"
+              className="w-9 h-9 rounded-full bg-[#F9B826] text-[#1C1917] flex items-center justify-center shrink-0"
+            >
+              <span className="material-symbols-outlined text-[20px]">
+                person
+              </span>
+            </span>
           </div>
 
-          {/* Form Body */}
           <form
             onSubmit={handleSubmit}
             noValidate
             className="p-6 sm:p-8 flex flex-col gap-5"
           >
-            {/* NIK */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-[#1C1917]">
                 NIK
@@ -153,7 +218,6 @@ export default function PengaduanPage() {
               )}
             </label>
 
-            {/* Nama Pelapor */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-[#1C1917]">
                 Nama Pelapor
@@ -179,38 +243,36 @@ export default function PengaduanPage() {
               )}
             </label>
 
-            {/* Nama Cabang */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-[#1C1917]">
                 Nama Cabang
               </span>
               <select
-                value={namaCabang}
+                value={outletId}
                 onChange={(e) => {
-                  setNamaCabang(e.target.value);
-                  if (errors.namaCabang) {
-                    setErrors((prev) => ({ ...prev, namaCabang: "" }));
+                  setOutletId(e.target.value);
+                  if (errors.outletId) {
+                    setErrors((prev) => ({ ...prev, outletId: "" }));
                   }
                 }}
                 className={`w-full rounded-md border ${
-                  errors.namaCabang ? "border-[#C62828]" : "border-[#D6D3D1]"
+                  errors.outletId ? "border-[#C62828]" : "border-[#D6D3D1]"
                 } bg-white px-4 py-2.5 text-body-md text-[#1C1917] focus:border-[#C62828] focus:ring-1 focus:ring-[#C62828] focus:outline-none`}
               >
                 <option value="">Pilih cabang</option>
-                {cabangOptions.map((cabang) => (
-                  <option key={cabang} value={cabang}>
-                    {cabang}
+                {outlets.map((outlet) => (
+                  <option key={outlet.id} value={String(outlet.id)}>
+                    {outlet.name}
                   </option>
                 ))}
               </select>
-              {errors.namaCabang && (
+              {errors.outletId && (
                 <span className="text-xs font-medium text-[#C62828]">
-                  {errors.namaCabang}
+                  {errors.outletId}
                 </span>
               )}
             </label>
 
-            {/* Tipe Pengajuan */}
             <fieldset className="flex flex-col gap-2">
               <legend className="font-label text-label-md text-[#1C1917]">
                 Tipe Pengajuan
@@ -235,7 +297,6 @@ export default function PengaduanPage() {
               </div>
             </fieldset>
 
-            {/* Deskripsi */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-[#1C1917]">
                 Deskripsi
@@ -261,7 +322,6 @@ export default function PengaduanPage() {
               )}
             </label>
 
-            {/* Masukan Bukti */}
             <div className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-[#1C1917]">
                 Masukan Bukti
@@ -321,7 +381,6 @@ export default function PengaduanPage() {
               </div>
             </div>
 
-            {/* Submit Actions */}
             <div className="pt-4 border-t border-[#E7E5E4] flex items-center justify-end gap-3">
               <button
                 type="button"
@@ -332,15 +391,18 @@ export default function PengaduanPage() {
               </button>
               <button
                 type="submit"
-                className="btn-primary-craft inline-flex items-center gap-2 px-6 py-2 rounded-md bg-[#C62828] text-white hover:bg-[#A91E1E] text-sm font-semibold"
+                disabled={submitting}
+                className="btn-primary-craft inline-flex items-center gap-2 px-6 py-2 rounded-md bg-[#C62828] text-white hover:bg-[#A91E1E] disabled:opacity-60 text-sm font-semibold"
               >
-                <span>Kirim Laporan</span>
-                <span
-                  className="material-symbols-outlined text-[18px]"
-                  aria-hidden="true"
-                >
-                  send
-                </span>
+                <span>{submitting ? "Mengirim..." : "Kirim Laporan"}</span>
+                {!submitting && (
+                  <span
+                    className="material-symbols-outlined text-[18px]"
+                    aria-hidden="true"
+                  >
+                    send
+                  </span>
+                )}
               </button>
             </div>
           </form>

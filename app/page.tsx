@@ -1,4 +1,4 @@
-// Halaman utama (/) menampilkan form login staf Bostom Gadai sebagai pintu masuk aplikasi.
+// Halaman utama (/) menampilkan form login staf Bostom Gadai yang terhubung ke API MySQL.
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -12,13 +12,14 @@ export default function LoginPage() {
   const [userError, setUserError] = useState("");
   const [passError, setPassError] = useState("");
   const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const u = username.trim();
-    const p = password.trim();
+    const p = password;
 
-    // Validate required fields locally before navigating to the operational portal.
+    // Validate required fields locally before calling the authentication endpoint.
     const nextUserErr = u ? "" : "Username staf wajib diisi.";
     const nextPassErr = p ? "" : "Password wajib diisi.";
 
@@ -31,17 +32,45 @@ export default function LoginPage() {
     }
 
     setFormError("");
-    router.push("/dashboard");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: u, password: p }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFormError(data.error ?? "Gagal masuk. Periksa kembali akun Anda.");
+        return;
+      }
+      router.push("/dashboard");
+    } catch {
+      setFormError("Tidak dapat menghubungi server. Coba lagi.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <main className="min-h-screen flex items-center justify-center p-6 bg-[#FAF9F6] text-[#1C1917] font-body antialiased">
       <div className="w-full max-w-md surface-card bg-white border border-[#E7E5E4] rounded-xl p-8 sm:p-10 flex flex-col gap-7">
         <div className="flex flex-col items-center text-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-md bg-[#F9B826] text-[#1C1917] flex items-center justify-center font-display font-bold text-sm">
+              BG
+            </span>
+            <span className="font-display font-bold text-xl tracking-tight text-[#1C1917]">
+              Bostom <span className="text-[#C62828]">Gadai</span>
+            </span>
+          </div>
           <div className="flex flex-col gap-1">
             <h1 className="font-headline text-headline-lg text-[#1C1917]">
               Masuk Staf
             </h1>
+            <p className="font-body text-body-md text-[#57534E]">
+              Gunakan akun operasional Bostom Gadai Anda untuk melanjutkan.
+            </p>
           </div>
         </div>
 
@@ -60,11 +89,11 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-md text-[#1C1917]">
-              Username
+              Username staf
             </span>
             <input
               type="text"
-              placeholder="Contoh: raka.pratama"
+              placeholder="Masukkan username staf"
               value={username}
               onChange={(e) => {
                 setUsername(e.target.value);
@@ -122,15 +151,18 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            className="btn-primary-craft w-full inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-md bg-[#C62828] text-white hover:bg-[#A91E1E] font-label text-label-lg mt-1"
+            disabled={submitting}
+            className="btn-primary-craft w-full inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-md bg-[#C62828] text-white hover:bg-[#A91E1E] disabled:opacity-60 font-label text-label-lg mt-1"
           >
-            <span>Masuk</span>
-            <span
-              className="material-symbols-outlined text-[18px]"
-              aria-hidden="true"
-            >
-              arrow_forward
-            </span>
+            <span>{submitting ? "Memproses..." : "Masuk"}</span>
+            {!submitting && (
+              <span
+                className="material-symbols-outlined text-[18px]"
+                aria-hidden="true"
+              >
+                arrow_forward
+              </span>
+            )}
           </button>
         </form>
       </div>

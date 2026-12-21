@@ -1,4 +1,4 @@
-// Halaman Cek Pinjaman untuk inspeksi foto, input data barang, kondisi bertab, dan estimasi taksiran.
+// Halaman Cek Pinjaman yang memuat kategori dan checklist kondisi langsung dari database MySQL.
 "use client";
 
 import Link from "next/link";
@@ -7,142 +7,31 @@ import StaffShell from "@/components/StaffShell";
 
 type TabKey = "fisik" | "layar" | "fungsi";
 
+interface CategoryOption {
+  id: number;
+  name: string;
+}
+
+interface ConditionOption {
+  id: number;
+  label: string;
+  isNormal: boolean;
+  deductionAmount: number;
+}
+
 interface ConditionGroup {
+  id: number;
   key: string;
   label: string;
   tab: TabKey;
   mode: "multi" | "single";
-  options: string[];
+  options: ConditionOption[];
 }
 
 const tabs: { key: TabKey; label: string; icon: string }[] = [
   { key: "fisik", label: "Fisik & Body", icon: "devices" },
   { key: "layar", label: "Layar", icon: "smartphone" },
   { key: "fungsi", label: "Fungsi & Baterai", icon: "battery_charging_full" },
-];
-
-const conditionGroups: ConditionGroup[] = [
-  {
-    key: "kelengkapan",
-    label: "Kelengkapan",
-    tab: "fisik",
-    mode: "multi",
-    options: ["Normal", "Dus", "Charger", "TP Charger", "Earphone"],
-  },
-  {
-    key: "body-umum",
-    label: "Body (Umum)",
-    tab: "fisik",
-    mode: "multi",
-    options: [
-      "Normal",
-      "Penyok Parah",
-      "Melengkung",
-      "Cat Terkelupas",
-      "Batre Melembung",
-      "Tombol Volume Rusak",
-      "Tombol Power Rusak",
-    ],
-  },
-  {
-    key: "body-gompal",
-    label: "Body (Gompal) · Pilih 1",
-    tab: "fisik",
-    mode: "single",
-    options: ["Normal", "Mulus", "Kecil", "Banyak", "Dalam"],
-  },
-  {
-    key: "body-jamur",
-    label: "Body (Jamur) · Pilih 1",
-    tab: "fisik",
-    mode: "single",
-    options: ["Normal", "Mulus", "Sedikit", "Sedang", "Parah"],
-  },
-  {
-    key: "body-lecet",
-    label: "Body (Lecet) · Pilih 1",
-    tab: "fisik",
-    mode: "single",
-    options: ["Normal", "Mulus", "Halus", "Sedang", "Parah"],
-  },
-  {
-    key: "body-retak",
-    label: "Body (Retak)",
-    tab: "fisik",
-    mode: "multi",
-    options: ["Normal", "Bezzel", "Backdoor"],
-  },
-  {
-    key: "layar-umum",
-    label: "Layar (Umum)",
-    tab: "layar",
-    mode: "multi",
-    options: [
-      "Normal",
-      "Retak/Garis/Tidak Respon/Tdk Ori",
-      "Layar Gantian (Asli)",
-      "Layar Gantian (KW/Unknown)",
-      "Shadow/Pelangi Parah",
-      "Renggang Sedang",
-      "Renggang Parah",
-    ],
-  },
-  {
-    key: "layar-ws-bs",
-    label: "Layar (WS/BS)",
-    tab: "layar",
-    mode: "multi",
-    options: [
-      "Normal",
-      "BS 1 Titik",
-      "BS > 1 Titik",
-      "WS 1 Titik",
-      "WS > 1 Titik",
-    ],
-  },
-  {
-    key: "layar-lecet",
-    label: "Layar (Lecet)",
-    tab: "layar",
-    mode: "multi",
-    options: ["Normal", "Mulus", "Halus", "Lecet-lecet", "Baret"],
-  },
-  {
-    key: "kamera",
-    label: "Kamera",
-    tab: "fungsi",
-    mode: "multi",
-    options: [
-      "Normal",
-      "Retak",
-      "Gantian (Asli)",
-      "Gantian (KW/Unknown)",
-      "Flash Off",
-      "Kamera Off",
-    ],
-  },
-  {
-    key: "khusus",
-    label: "Khusus",
-    tab: "fungsi",
-    mode: "multi",
-    options: [
-      "Normal",
-      "Truetone Tdk Ada",
-      "Face ID Off",
-      "Fingerprint Off",
-      "Getar Off",
-      "Bypass",
-      "Port Charger Rusak",
-    ],
-  },
-  {
-    key: "baterai",
-    label: "Kesehatan Baterai · Pilih 1",
-    tab: "fungsi",
-    mode: "single",
-    options: ["Normal", "BH 100", "BH 90-99", "BH 81-89", "BH < 80/Service"],
-  },
 ];
 
 const formatRupiah = (amount: number) =>
@@ -155,13 +44,68 @@ const formatRupiah = (amount: number) =>
 export default function CekPinjamanPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("fisik");
   const [modalOpen, setModalOpen] = useState(false);
-  const [selected, setSelected] = useState<Record<string, string[]>>(() => {
-    const initial: Record<string, string[]> = {};
-    for (const g of conditionGroups) {
-      initial[g.key] = ["Normal"];
-    }
-    return initial;
-  });
+
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [conditionGroups, setConditionGroups] = useState<ConditionGroup[]>([]);
+  const [loadingMaster, setLoadingMaster] = useState(true);
+  const [masterError, setMasterError] = useState("");
+
+  const [categoryId, setCategoryId] = useState("");
+  const [itemType, setItemType] = useState("");
+  const [brand, setBrand] = useState("");
+  const [modelName, setModelName] = useState("");
+  const [imei, setImei] = useState("");
+  const [isBatangan, setIsBatangan] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [signalStatus, setSignalStatus] = useState("");
+  const [storageCapacity, setStorageCapacity] = useState("");
+  const [baseEstimate, setBaseEstimate] = useState("");
+
+  const [selected, setSelected] = useState<Record<string, number[]>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/master/cek-pinjaman")
+      .then(async (res) => {
+        const data = (await res.json()) as {
+          categories?: CategoryOption[];
+          conditionGroups?: ConditionGroup[];
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error ?? "Gagal memuat data master.");
+        }
+        return data;
+      })
+      .then((data) => {
+        if (!active) return;
+        const cats = data.categories ?? [];
+        const groups = data.conditionGroups ?? [];
+        setCategories(cats);
+        setConditionGroups(groups);
+        if (cats[0]) setCategoryId(String(cats[0].id));
+
+        const defaults: Record<string, number[]> = {};
+        for (const group of groups) {
+          const normal = group.options.find((opt) => opt.isNormal);
+          defaults[group.key] = normal ? [normal.id] : [];
+        }
+        setSelected(defaults);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setMasterError(
+          err instanceof Error ? err.message : "Gagal memuat data dari database."
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingMaster(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -172,51 +116,78 @@ export default function CekPinjamanPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modalOpen]);
 
-  const toggleChip = (group: ConditionGroup, option: string) => {
+  const toggleChip = (group: ConditionGroup, option: ConditionOption) => {
     setSelected((prev) => {
       const current = prev[group.key] ?? [];
       if (group.mode === "single") {
-        return { ...prev, [group.key]: [option] };
+        return { ...prev, [group.key]: [option.id] };
       }
-      if (option === "Normal") {
-        return { ...prev, [group.key]: ["Normal"] };
+      const normalIds = new Set(
+        group.options.filter((o) => o.isNormal).map((o) => o.id)
+      );
+      if (option.isNormal) {
+        return { ...prev, [group.key]: [option.id] };
       }
       // Selecting a defect clears "Normal"; removing the last defect falls back to "Normal".
-      const withoutNormal = current.filter((item) => item !== "Normal");
-      const exists = withoutNormal.includes(option);
+      const withoutNormal = current.filter((id) => !normalIds.has(id));
+      const exists = withoutNormal.includes(option.id);
       const next = exists
-        ? withoutNormal.filter((item) => item !== option)
-        : [...withoutNormal, option];
-      return { ...prev, [group.key]: next.length > 0 ? next : ["Normal"] };
+        ? withoutNormal.filter((id) => id !== option.id)
+        : [...withoutNormal, option.id];
+      const fallback = group.options.find((o) => o.isNormal);
+      return {
+        ...prev,
+        [group.key]: next.length > 0 ? next : fallback ? [fallback.id] : [],
+      };
     });
   };
 
-  const tabCounts = useMemo(() => {
+  const { tabCounts, totalNonNormal, totalDeduction } = useMemo(() => {
     const counts: Record<TabKey, number> = { fisik: 0, layar: 0, fungsi: 0 };
+    let deduction = 0;
     for (const group of conditionGroups) {
-      const nonNormal = (selected[group.key] ?? []).filter(
-        (opt) => opt !== "Normal"
-      ).length;
-      counts[group.tab] += nonNormal;
+      const picked = new Set(selected[group.key] ?? []);
+      for (const opt of group.options) {
+        if (picked.has(opt.id) && !opt.isNormal) {
+          counts[group.tab] += 1;
+          deduction += opt.deductionAmount;
+        }
+      }
     }
-    return counts;
-  }, [selected]);
+    return {
+      tabCounts: counts,
+      totalNonNormal: counts.fisik + counts.layar + counts.fungsi,
+      totalDeduction: deduction,
+    };
+  }, [conditionGroups, selected]);
 
-  // Preliminary deduction model (Rp 250.000 per non-normal finding) with a fixed floor.
-  const totalNonNormal = tabCounts.fisik + tabCounts.layar + tabCounts.fungsi;
-  const maxCeiling = Math.max(4000000, 9500000 - totalNonNormal * 250000);
-  const recommendedLoan = Math.max(3500000, maxCeiling - 500000);
+  const parsedBase = Number(baseEstimate.replace(/\D/g, "")) || 0;
+  const maxCeiling = Math.max(0, parsedBase - totalDeduction);
+  const recommendedLoan = Math.max(0, Math.round(maxCeiling * 0.9));
 
   const activeGroups = conditionGroups.filter((g) => g.tab === activeTab);
 
   return (
-    <StaffShell defaultOutlet="jaksel">
+    <StaffShell>
       <main className="p-4 sm:p-xl flex flex-col gap-xl w-full">
         <div>
           <h1 className="font-headline text-headline-lg text-on-surface">
             Cek Pinjaman &amp; Taksiran Barang
           </h1>
+          <p className="font-body text-body-md text-on-surface-variant mt-0.5">
+            Lengkapi foto inspeksi, identitas perangkat, dan kondisi fisik untuk
+            menghitung estimasi nilai pinjaman.
+          </p>
         </div>
+
+        {masterError && (
+          <div
+            role="alert"
+            className="rounded-md bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] px-4 py-3 text-sm font-medium"
+          >
+            {masterError}
+          </div>
+        )}
 
         {/* 1. Foto Barang */}
         <section className="surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col gap-lg">
@@ -229,26 +200,20 @@ export default function CekPinjamanPage() {
                 <span className="font-label text-label-lg text-on-surface">
                   Foto Reboot + SIM Card Cabut
                 </span>
-                <span className="material-symbols-outlined text-title-md text-status-success-text shrink-0">
-                  check_circle
-                </span>
               </div>
-              <div className="w-full h-36 rounded-lg border border-outline-variant bg-surface-container flex flex-col items-center justify-center gap-xs text-on-surface-variant">
+              <div className="w-full h-36 rounded-lg border border-dashed border-outline bg-surface-container flex flex-col items-center justify-center gap-xs text-on-surface-variant">
                 <span className="material-symbols-outlined text-headline-lg text-primary">
                   smartphone
                 </span>
-                <span className="font-label text-label-md text-on-surface">
-                  Foto terunggah
-                </span>
                 <span className="font-body text-body-sm text-on-surface-variant">
-                  Reboot &amp; SIM card dilepas
+                  Belum ada foto diunggah
                 </span>
               </div>
               <button
                 type="button"
                 className="w-full py-1.5 px-md rounded-md border border-outline bg-surface-container-lowest text-on-surface hover:bg-surface-container font-label text-label-md transition-colors"
               >
-                Ganti Foto
+                Pilih Foto
               </button>
             </div>
 
@@ -257,73 +222,28 @@ export default function CekPinjamanPage() {
                 <span className="font-label text-label-lg text-on-surface">
                   Layar Putih
                 </span>
-                <span className="material-symbols-outlined text-title-md text-status-success-text shrink-0">
-                  check_circle
-                </span>
               </div>
-              <div className="w-full h-36 rounded-lg border border-outline-variant bg-surface-container-lowest flex flex-col items-center justify-center gap-xs text-on-surface-variant">
+              <div className="w-full h-36 rounded-lg border border-dashed border-outline bg-surface-container-lowest flex flex-col items-center justify-center gap-xs text-on-surface-variant">
                 <span className="material-symbols-outlined text-headline-lg text-primary">
                   brightness_high
                 </span>
-                <span className="font-label text-label-md text-on-surface">
-                  Foto terunggah
-                </span>
                 <span className="font-body text-body-sm text-on-surface-variant">
-                  Uji layar putih bersih
+                  Belum ada foto diunggah
                 </span>
               </div>
               <button
                 type="button"
                 className="w-full py-1.5 px-md rounded-md border border-outline bg-surface-container-lowest text-on-surface hover:bg-surface-container font-label text-label-md transition-colors"
               >
-                Ganti Foto
+                Pilih Foto
               </button>
             </div>
 
             <div className="border border-outline-variant rounded-xl p-md bg-surface-container-low flex flex-col items-center justify-center text-center gap-sm">
               <div className="p-sm bg-surface-container-lowest rounded-lg border border-outline-variant">
-                <svg
-                  width="88"
-                  height="88"
-                  viewBox="0 0 88 88"
-                  fill="none"
-                  aria-label="QR Code Layar Putih"
-                >
-                  <rect width="88" height="88" fill="#FFFFFF" />
-                  <rect
-                    x="8"
-                    y="8"
-                    width="24"
-                    height="24"
-                    stroke="#2B1B17"
-                    strokeWidth="4"
-                  />
-                  <rect x="15" y="15" width="10" height="10" fill="#2B1B17" />
-                  <rect
-                    x="56"
-                    y="8"
-                    width="24"
-                    height="24"
-                    stroke="#2B1B17"
-                    strokeWidth="4"
-                  />
-                  <rect x="63" y="15" width="10" height="10" fill="#2B1B17" />
-                  <rect
-                    x="8"
-                    y="56"
-                    width="24"
-                    height="24"
-                    stroke="#2B1B17"
-                    strokeWidth="4"
-                  />
-                  <rect x="15" y="63" width="10" height="10" fill="#2B1B17" />
-                  <rect x="40" y="12" width="8" height="8" fill="#2B1B17" />
-                  <rect x="40" y="28" width="8" height="16" fill="#2B1B17" />
-                  <rect x="12" y="40" width="16" height="8" fill="#2B1B17" />
-                  <rect x="52" y="44" width="12" height="8" fill="#2B1B17" />
-                  <rect x="44" y="60" width="16" height="8" fill="#2B1B17" />
-                  <rect x="68" y="56" width="12" height="20" fill="#C62828" />
-                </svg>
+                <span className="material-symbols-outlined text-[64px] text-[#1C1917]">
+                  qr_code_2
+                </span>
               </div>
               <span className="font-label text-label-md text-on-surface">
                 QR Layar Putih HP Nasabah
@@ -347,14 +267,16 @@ export default function CekPinjamanPage() {
                   Kategori <span className="text-[#C62828]">*</span>
                 </span>
                 <select
-                  defaultValue="ELEKTRONIK"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
                   className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 >
-                  {/* Category labels intentionally omit internal SKU/key suffixes (e.g. CAT001). */}
                   <option value="">-- Pilih Kategori --</option>
-                  <option value="ELEKTRONIK">ELEKTRONIK</option>
-                  <option value="KENDARAAN">KENDARAAN</option>
-                  <option value="EMAS/LM">EMAS/LM</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={String(cat.id)}>
+                      {cat.name}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -362,27 +284,26 @@ export default function CekPinjamanPage() {
                 <span className="font-label text-label-md text-on-surface">
                   Tipe
                 </span>
-                <select
-                  defaultValue="Smartphone"
+                <input
+                  type="text"
+                  value={itemType}
+                  onChange={(e) => setItemType(e.target.value)}
+                  placeholder="Contoh: Smartphone"
                   className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                >
-                  <option>Smartphone</option>
-                  <option>Feature Phone</option>
-                </select>
+                />
               </label>
 
               <label className="flex flex-col gap-xs">
                 <span className="font-label text-label-md text-on-surface">
                   Merk
                 </span>
-                <select
-                  defaultValue="Apple"
+                <input
+                  type="text"
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  placeholder="Masukkan merk barang"
                   className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                >
-                  <option>Apple</option>
-                  <option>Samsung</option>
-                  <option>Xiaomi</option>
-                </select>
+                />
               </label>
 
               <label className="flex flex-col gap-xs">
@@ -391,7 +312,9 @@ export default function CekPinjamanPage() {
                 </span>
                 <input
                   type="text"
-                  defaultValue="iPhone 15 Pro"
+                  value={modelName}
+                  onChange={(e) => setModelName(e.target.value)}
+                  placeholder="Masukkan model barang"
                   className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </label>
@@ -403,7 +326,9 @@ export default function CekPinjamanPage() {
                 <div className="flex items-center gap-sm">
                   <input
                     type="text"
-                    defaultValue="358910248819204"
+                    value={imei}
+                    onChange={(e) => setImei(e.target.value)}
+                    placeholder="Masukkan IMEI atau serial number"
                     className="flex-1 min-w-0 rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                   />
                   <button
@@ -422,6 +347,8 @@ export default function CekPinjamanPage() {
                 <input
                   id="batangan"
                   type="checkbox"
+                  checked={isBatangan}
+                  onChange={(e) => setIsBatangan(e.target.checked)}
                   className="rounded border-outline text-primary focus:ring-primary accent-primary"
                 />
                 <label
@@ -438,8 +365,9 @@ export default function CekPinjamanPage() {
                 </span>
                 <textarea
                   rows={2}
-                  placeholder="Catatan kondisi khusus, garansi resmi iBox, dll..."
-                  defaultValue="Unit mulus ex iBox, True Tone & Face ID aktif normal."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Catatan kondisi khusus unit..."
                   className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </label>
@@ -457,12 +385,18 @@ export default function CekPinjamanPage() {
                   Kartu / Sinyal
                 </span>
                 <select
-                  defaultValue="Resmi Indonesia (All Operator)"
+                  value={signalStatus}
+                  onChange={(e) => setSignalStatus(e.target.value)}
                   className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 >
-                  <option>Resmi Indonesia (All Operator)</option>
-                  <option>WiFi Only</option>
-                  <option>Terdaftar Bea Cukai</option>
+                  <option value="">-- Pilih --</option>
+                  <option value="Resmi Indonesia (All Operator)">
+                    Resmi Indonesia (All Operator)
+                  </option>
+                  <option value="WiFi Only">WiFi Only</option>
+                  <option value="Terdaftar Bea Cukai">
+                    Terdaftar Bea Cukai
+                  </option>
                 </select>
               </label>
 
@@ -471,14 +405,30 @@ export default function CekPinjamanPage() {
                   Kapasitas ROM
                 </span>
                 <select
-                  defaultValue="256 GB"
+                  value={storageCapacity}
+                  onChange={(e) => setStorageCapacity(e.target.value)}
                   className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 >
-                  <option>128 GB</option>
-                  <option>256 GB</option>
-                  <option>512 GB</option>
-                  <option>1 TB</option>
+                  <option value="">-- Pilih --</option>
+                  <option value="128 GB">128 GB</option>
+                  <option value="256 GB">256 GB</option>
+                  <option value="512 GB">512 GB</option>
+                  <option value="1 TB">1 TB</option>
                 </select>
+              </label>
+
+              <label className="flex flex-col gap-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Harga pasar acuan (Rp)
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={baseEstimate}
+                  onChange={(e) => setBaseEstimate(e.target.value)}
+                  placeholder="Masukkan harga acuan"
+                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
               </label>
 
               <div className="rounded-lg bg-surface-container-low border border-outline-variant p-md flex items-center justify-between text-xs">
@@ -513,7 +463,7 @@ export default function CekPinjamanPage() {
           </section>
         </div>
 
-        {/* 4. Kondisi Barang (3 Tabbed Groups) */}
+        {/* 4. Kondisi Barang (loaded from MySQL) */}
         <section className="surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col gap-lg">
           <div className="flex flex-wrap items-center justify-between gap-md">
             <div>
@@ -525,7 +475,6 @@ export default function CekPinjamanPage() {
               </p>
             </div>
 
-            {/* Tabs */}
             <div
               role="tablist"
               aria-label="Kategori kondisi barang"
@@ -562,40 +511,53 @@ export default function CekPinjamanPage() {
             </div>
           </div>
 
-          <div
-            role="tabpanel"
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg pt-xs"
-          >
-            {activeGroups.map((group) => (
-              <div
-                key={group.key}
-                className="flex flex-col gap-xs p-4 rounded-xl bg-surface-container-low border border-outline-variant"
-              >
-                <span className="font-label text-label-md text-on-surface-variant">
-                  {group.label}
-                </span>
-                <div className="flex flex-wrap gap-xs pt-1">
-                  {group.options.map((opt) => {
-                    const active = (selected[group.key] ?? []).includes(opt);
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => toggleChip(group, opt)}
-                        className={
-                          active
-                            ? "px-md py-1 rounded-md text-label-md font-label bg-primary text-on-primary transition-colors duration-state-change"
-                            : "px-md py-1 rounded-md text-label-md font-label bg-surface-container-lowest text-on-surface border border-outline-variant hover:border-outline transition-colors duration-state-change"
-                        }
-                      >
-                        {opt}
-                      </button>
-                    );
-                  })}
+          {loadingMaster ? (
+            <p className="text-sm text-on-surface-variant py-6">
+              Memuat checklist kondisi dari database...
+            </p>
+          ) : activeGroups.length === 0 ? (
+            <p className="text-sm text-on-surface-variant py-6">
+              Belum ada data grup kondisi pada kategori ini.
+            </p>
+          ) : (
+            <div
+              role="tabpanel"
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg pt-xs"
+            >
+              {activeGroups.map((group) => (
+                <div
+                  key={group.key}
+                  className="flex flex-col gap-xs p-4 rounded-xl bg-surface-container-low border border-outline-variant"
+                >
+                  <span className="font-label text-label-md text-on-surface-variant">
+                    {group.label}
+                    {group.mode === "single" ? " · Pilih 1" : ""}
+                  </span>
+                  <div className="flex flex-wrap gap-xs pt-1">
+                    {group.options.map((opt) => {
+                      const active = (selected[group.key] ?? []).includes(
+                        opt.id
+                      );
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => toggleChip(group, opt)}
+                          className={
+                            active
+                              ? "px-md py-1 rounded-md text-label-md font-label bg-primary text-on-primary transition-colors duration-state-change"
+                              : "px-md py-1 rounded-md text-label-md font-label bg-surface-container-lowest text-on-surface border border-outline-variant hover:border-outline transition-colors duration-state-change"
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Footer Actions */}
@@ -664,13 +626,13 @@ export default function CekPinjamanPage() {
                   {formatRupiah(maxCeiling)}
                 </span>
               </div>
-              {totalNonNormal > 0 && (
+              {totalDeduction > 0 && (
                 <div className="flex items-center justify-between gap-md pt-sm border-t border-outline-variant text-xs">
                   <span className="text-on-surface-variant">
-                    Penyesuaian kondisi ({totalNonNormal} temuan non-normal)
+                    Potongan kondisi ({totalNonNormal} temuan)
                   </span>
                   <span className="font-semibold text-status-today-text tabular-nums">
-                    -{formatRupiah(totalNonNormal * 250000)}
+                    -{formatRupiah(totalDeduction)}
                   </span>
                 </div>
               )}
@@ -681,8 +643,8 @@ export default function CekPinjamanPage() {
                 info
               </span>
               <p className="font-body text-body-sm text-on-accent-yellow text-balance">
-                Nilai di atas merupakan estimasi awal sistem berdasarkan data
-                item dan kondisi, bukan taksiran final.
+                Nilai di atas merupakan estimasi awal sistem berdasarkan harga
+                acuan dan potongan kondisi dari database.
               </p>
             </div>
 
