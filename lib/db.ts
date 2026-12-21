@@ -1,23 +1,28 @@
-// Konfigurasi koneksi pool MySQL bersama untuk seluruh route handler server.
-import mysql, { type Pool } from "mysql2/promise";
+// Konfigurasi koneksi pool PostgreSQL (Supabase) bersama untuk seluruh route handler server.
+import { Pool } from "pg";
 
 const globalForDb = globalThis as unknown as {
-  bostomPool?: Pool;
+  bostomPgPool?: Pool;
 };
 
-export const pool: Pool =
-  globalForDb.bostomPool ??
-  mysql.createPool({
-    host: process.env.DB_HOST ?? "127.0.0.1",
-    port: Number(process.env.DB_PORT ?? 3306),
-    user: process.env.DB_USER ?? "root",
-    password: process.env.DB_PASSWORD ?? "",
-    database: process.env.DB_NAME ?? "bostom_gadai",
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
+const connectionString = process.env.DATABASE_URL;
+
+export const pool =
+  globalForDb.bostomPgPool ??
+  new Pool({
+    connectionString,
+    // Supabase Transaction Pooler (port 6543) membutuhkan SSL tanpa verifikasi sertifikat kustom di serverless.
+    ssl:
+      process.env.DB_SSL === "false"
+        ? false
+        : connectionString?.includes("supabase.com") ||
+            connectionString?.includes("supabase.co") ||
+            process.env.NODE_ENV === "production"
+          ? { rejectUnauthorized: false }
+          : undefined,
+    max: 5,
   });
 
 if (process.env.NODE_ENV !== "production") {
-  globalForDb.bostomPool = pool;
+  globalForDb.bostomPgPool = pool;
 }

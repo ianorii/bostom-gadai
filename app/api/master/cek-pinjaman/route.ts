@@ -1,14 +1,13 @@
-// Route handler untuk memuat master kategori barang, grup kondisi, dan opsi inspeksi dari MySQL.
-import type { RowDataPacket } from "mysql2";
+// Route handler untuk memuat master kategori barang, grup kondisi, dan opsi inspeksi dari PostgreSQL.
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 
-interface CategoryRow extends RowDataPacket {
+interface CategoryRow {
   id: number;
   name: string;
 }
 
-interface GroupRow extends RowDataPacket {
+interface GroupRow {
   id: number;
   tab_key: "fisik" | "layar" | "fungsi";
   group_key: string;
@@ -17,39 +16,41 @@ interface GroupRow extends RowDataPacket {
   sort_order: number;
 }
 
-interface OptionRow extends RowDataPacket {
+interface OptionRow {
   id: number;
   group_id: number;
   label: string;
-  is_normal: number;
-  deduction_amount: number;
+  is_normal: boolean;
+  deduction_amount: number | string;
 }
 
 export async function GET() {
   try {
     // Internal SKU codes stay server-side; UI only receives display names.
-    const [categories] = await pool.query<CategoryRow[]>(
-      `SELECT id, name FROM item_categories ORDER BY id ASC`
-    );
-    const [groups] = await pool.query<GroupRow[]>(
-      `SELECT id, tab_key, group_key, label, select_mode, sort_order
-       FROM condition_groups
-       ORDER BY sort_order ASC, id ASC`
-    );
-    const [options] = await pool.query<OptionRow[]>(
-      `SELECT id, group_id, label, is_normal, deduction_amount
-       FROM condition_options
-       ORDER BY id ASC`
-    );
+    const [categoriesRes, groupsRes, optionsRes] = await Promise.all([
+      pool.query<CategoryRow>(
+        `SELECT id, name FROM item_categories ORDER BY id ASC`
+      ),
+      pool.query<GroupRow>(
+        `SELECT id, tab_key, group_key, label, select_mode, sort_order
+         FROM condition_groups
+         ORDER BY sort_order ASC, id ASC`
+      ),
+      pool.query<OptionRow>(
+        `SELECT id, group_id, label, is_normal, deduction_amount
+         FROM condition_options
+         ORDER BY id ASC`
+      ),
+    ]);
 
     const optionsByGroup = new Map<number, OptionRow[]>();
-    for (const opt of options) {
+    for (const opt of optionsRes.rows) {
       const list = optionsByGroup.get(opt.group_id) ?? [];
       list.push(opt);
       optionsByGroup.set(opt.group_id, list);
     }
 
-    const conditionGroups = groups.map((g) => ({
+    const conditionGroups = groupsRes.rows.map((g) => ({
       id: g.id,
       tab: g.tab_key,
       key: g.group_key,
@@ -63,7 +64,10 @@ export async function GET() {
       })),
     }));
 
-    return NextResponse.json({ categories, conditionGroups });
+    return NextResponse.json({
+      categories: categoriesRes.rows,
+      conditionGroups,
+    });
   } catch (err) {
     console.error("Failed to fetch master data:", err);
     return NextResponse.json(

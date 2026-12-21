@@ -1,19 +1,18 @@
-// Route handler untuk menyimpan transaksi gadai baru secara atomik ke MySQL.
-import type { ResultSetHeader, RowDataPacket } from "mysql2";
+// Route handler untuk menyimpan transaksi gadai baru secara atomik ke PostgreSQL.
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth";
 import { pool } from "@/lib/db";
 
-interface IdRow extends RowDataPacket {
+interface IdRow {
   id: number;
 }
 
 export async function POST(req: Request) {
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
+  let inTransaction = false;
   try {
     const session = await getServerSession();
     if (!session) {
-      conn.release();
       return NextResponse.json(
         { error: "Silakan login terlebih dahulu untuk menyimpan transaksi." },
         { status: 401 }
@@ -50,46 +49,41 @@ export async function POST(req: Request) {
     const tanggalJatuhTempo = (body.tanggalJatuhTempo ?? "").trim();
 
     if (!/^\d{16}$/.test(nik) || !nama || !modelName || !tanggalJatuhTempo) {
-      conn.release();
       return NextResponse.json(
         { error: "Pastikan NIK (16 digit), nama, barang, dan jatuh tempo terisi." },
         { status: 400 }
       );
     }
 
-    await conn.beginTransaction();
+    await client.query("BEGIN");
+    inTransaction = true;
 
     // Upsert customer by unique NIK so repeat customers reuse their record.
-    const [existingCustomers] = await conn.query<IdRow[]>(
-      `SELECT id FROM customers WHERE nik = ? LIMIT 1`,
-      [nik]
+    const custRes = await client.query<IdRow>(
+      `INSERT INTO customers (nik, full_name, phone, address)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (nik) DO UPDATE
+         SET full_name = EXCLUDED.full_name,
+             phone = EXCLUDED.phone,
+             address = EXCLUDED.address,
+             updated_at = NOW()
+       RETURNING id`,
+      [nik, nama, hp, alamat]
     );
-    let customerId: number;
-    if (existingCustomers[0]) {
-      customerId = existingCustomers[0].id;
-      await conn.query(
-        `UPDATE customers SET full_name = ?, phone = ?, address = ? WHERE id = ?`,
-        [nama, hp, alamat, customerId]
-      );
-    } else {
-      const [custRes] = await conn.query<ResultSetHeader>(
-        `INSERT INTO customers (nik, full_name, phone, address) VALUES (?, ?, ?, ?)`,
-        [nik, nama, hp, alamat]
-      );
-      customerId = custRes.insertId;
-    }
+    const customerId = custRes.rows[0].id;
 
     let categoryId = Number(body.categoryId ?? 0);
     if (!categoryId) {
-      const [catRows] = await conn.query<IdRow[]>(
+      const catRes = await client.query<IdRow>(
         `SELECT id FROM item_categories ORDER BY id ASC LIMIT 1`
       );
-      categoryId = catRows[0]?.id ?? 0;
+      categoryId = catRes.rows[0]?.id ?? 0;
     }
 
-    const [itemRes] = await conn.query<ResultSetHeader>(
+    const itemRes = await client.query<IdRow>(
       `INSERT INTO pawn_items (category_id, item_type, brand, model_name, imei_or_serial, extra_notes)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
       [
         categoryId,
         itemType || "Elektronik",
@@ -99,6 +93,7 @@ export async function POST(req: Request) {
         (body.kelengkapan ?? "").trim() || null,
       ]
     );
+    const pawnItemId = itemRes.rows[0].id;
 
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
@@ -106,18 +101,19 @@ export async function POST(req: Request) {
     const rand = String(Math.floor(1000 + Math.random() * 9000));
     const noTransaksi = `GD-${yy}${mm}-${rand}`;
 
-    const [txRes] = await conn.query<ResultSetHeader>(
+    const txRes = await client.query<IdRow>(
       `INSERT INTO pawn_transactions (
          no_transaksi, outlet_id, staff_id, customer_id, pawn_item_id,
          taksiran_maks, pinjaman_pokok, biaya_admin_jasa, sisa_hutang,
          tanggal_gadai, tanggal_jatuh_tempo, status
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?, 'AKTIF')`,
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_DATE, $10, 'AKTIF')
+       RETURNING id`,
       [
         noTransaksi,
         session.outletId,
         session.staffId,
         customerId,
-        itemRes.insertId,
+        pawnItemId,
         taksiranMaks,
         pinjamanPokok,
         biayaAdminJasa,
@@ -126,24 +122,27 @@ export async function POST(req: Request) {
       ]
     );
 
-    await conn.commit();
+    await client.query("COMMIT");
+    inTransaction = false;
 
     return NextResponse.json({
       transaction: {
-        id: txRes.insertId,
+        id: txRes.rows[0].id,
         noTransaksi,
         outletName: session.outletName,
         staffName: session.fullName,
       },
     });
   } catch (err) {
-    await conn.rollback();
+    if (inTransaction) {
+      await client.query("ROLLBACK");
+    }
     console.error("Failed to create transaction:", err);
     return NextResponse.json(
       { error: "Gagal menyimpan transaksi gadai ke database." },
       { status: 500 }
     );
   } finally {
-    conn.release();
+    client.release();
   }
 }

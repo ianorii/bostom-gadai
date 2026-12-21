@@ -1,9 +1,8 @@
-// Route handler untuk memuat daftar outlet aktif dari tabel outlets di MySQL.
-import type { RowDataPacket } from "mysql2";
+// Route handler untuk memuat daftar outlet aktif dari tabel outlets di PostgreSQL.
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 
-interface OutletRow extends RowDataPacket {
+interface OutletRow {
   id: number;
   name: string;
   city: string;
@@ -13,7 +12,7 @@ interface OutletRow extends RowDataPacket {
 
 export async function GET() {
   try {
-    const [rows] = await pool.query<OutletRow[]>(
+    const { rows } = await pool.query<OutletRow>(
       `SELECT id, name, city, address, phone FROM outlets ORDER BY id ASC`
     );
     return NextResponse.json({ outlets: rows });

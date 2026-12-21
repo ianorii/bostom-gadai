@@ -1,18 +1,17 @@
-// Route handler login staf yang memverifikasi password terhadap tabel staff di MySQL.
+// Route handler login staf yang memverifikasi password terhadap tabel staff di PostgreSQL.
 import bcrypt from "bcryptjs";
-import type { RowDataPacket } from "mysql2";
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { encodeSession, SESSION_COOKIE_NAME } from "@/lib/auth";
 
-interface StaffRow extends RowDataPacket {
+interface StaffRow {
   id: number;
   outlet_id: number;
   username: string;
   password_hash: string;
   full_name: string;
   role: "STAFF" | "HEAD_OUTLET" | "ADMIN";
-  is_active: number;
+  is_active: boolean;
   outlet_name: string;
   last_login_at: string | null;
 }
@@ -33,12 +32,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const [rows] = await pool.query<StaffRow[]>(
+    const { rows } = await pool.query<StaffRow>(
       `SELECT s.id, s.outlet_id, s.username, s.password_hash, s.full_name,
               s.role, s.is_active, s.last_login_at, o.name AS outlet_name
        FROM staff s
        JOIN outlets o ON o.id = s.outlet_id
-       WHERE s.username = ?
+       WHERE s.username = $1
        LIMIT 1`,
       [username]
     );
@@ -59,7 +58,7 @@ export async function POST(req: Request) {
       );
     }
 
-    await pool.query(`UPDATE staff SET last_login_at = NOW() WHERE id = ?`, [
+    await pool.query(`UPDATE staff SET last_login_at = NOW() WHERE id = $1`, [
       staff.id,
     ]);
 

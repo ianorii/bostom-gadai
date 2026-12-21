@@ -1,20 +1,19 @@
-// Route handler dashboard untuk menghitung ringkasan jatuh tempo dan memaginasi transaksi aktif dari MySQL.
-import type { RowDataPacket } from "mysql2";
+// Route handler dashboard untuk menghitung ringkasan jatuh tempo dan memaginasi transaksi aktif dari PostgreSQL.
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 
-interface SummaryRow extends RowDataPacket {
-  today_count: number;
-  today_total: number;
-  upcoming_count: number;
-  upcoming_total: number;
-  overdue_count: number;
-  overdue_total: number;
-  active_count: number;
-  active_total: number;
+interface SummaryRow {
+  today_count: string;
+  today_total: string;
+  upcoming_count: string;
+  upcoming_total: string;
+  overdue_count: string;
+  overdue_total: string;
+  active_count: string;
+  active_total: string;
 }
 
-interface DueQueryRow extends RowDataPacket {
+interface DueQueryRow {
   id: number;
   no_transaksi: string;
   outlet_name: string;
@@ -24,13 +23,13 @@ interface DueQueryRow extends RowDataPacket {
   item_type: string;
   brand: string;
   model_name: string;
-  sisa_hutang: number;
+  sisa_hutang: string | number;
   tanggal_jatuh_tempo: string;
   days_diff: number;
 }
 
-interface CountRow extends RowDataPacket {
-  total: number;
+interface CountRow {
+  total: string;
 }
 
 export async function GET(req: Request) {
@@ -45,14 +44,14 @@ export async function GET(req: Request) {
     );
     const offset = (page - 1) * pageSize;
 
-    const [summaryRows] = await pool.query<SummaryRow[]>(`
+    const summaryRes = await pool.query<SummaryRow>(`
       SELECT
-        SUM(CASE WHEN DATEDIFF(tanggal_jatuh_tempo, CURDATE()) = 0 THEN 1 ELSE 0 END) AS today_count,
-        COALESCE(SUM(CASE WHEN DATEDIFF(tanggal_jatuh_tempo, CURDATE()) = 0 THEN sisa_hutang ELSE 0 END), 0) AS today_total,
-        SUM(CASE WHEN DATEDIFF(tanggal_jatuh_tempo, CURDATE()) BETWEEN 1 AND 3 THEN 1 ELSE 0 END) AS upcoming_count,
-        COALESCE(SUM(CASE WHEN DATEDIFF(tanggal_jatuh_tempo, CURDATE()) BETWEEN 1 AND 3 THEN sisa_hutang ELSE 0 END), 0) AS upcoming_total,
-        SUM(CASE WHEN DATEDIFF(tanggal_jatuh_tempo, CURDATE()) < 0 THEN 1 ELSE 0 END) AS overdue_count,
-        COALESCE(SUM(CASE WHEN DATEDIFF(tanggal_jatuh_tempo, CURDATE()) < 0 THEN sisa_hutang ELSE 0 END), 0) AS overdue_total,
+        SUM(CASE WHEN (tanggal_jatuh_tempo - CURRENT_DATE) = 0 THEN 1 ELSE 0 END) AS today_count,
+        COALESCE(SUM(CASE WHEN (tanggal_jatuh_tempo - CURRENT_DATE) = 0 THEN sisa_hutang ELSE 0 END), 0) AS today_total,
+        SUM(CASE WHEN (tanggal_jatuh_tempo - CURRENT_DATE) BETWEEN 1 AND 3 THEN 1 ELSE 0 END) AS upcoming_count,
+        COALESCE(SUM(CASE WHEN (tanggal_jatuh_tempo - CURRENT_DATE) BETWEEN 1 AND 3 THEN sisa_hutang ELSE 0 END), 0) AS upcoming_total,
+        SUM(CASE WHEN (tanggal_jatuh_tempo - CURRENT_DATE) < 0 THEN 1 ELSE 0 END) AS overdue_count,
+        COALESCE(SUM(CASE WHEN (tanggal_jatuh_tempo - CURRENT_DATE) < 0 THEN sisa_hutang ELSE 0 END), 0) AS overdue_total,
         COUNT(*) AS active_count,
         COALESCE(SUM(sisa_hutang), 0) AS active_total
       FROM pawn_transactions
@@ -63,26 +62,24 @@ export async function GET(req: Request) {
     const params: (string | number)[] = [];
 
     if (statusFilter === "overdue") {
-      conditions.push("DATEDIFF(pt.tanggal_jatuh_tempo, CURDATE()) < 0");
+      conditions.push("(pt.tanggal_jatuh_tempo - CURRENT_DATE) < 0");
     } else if (statusFilter === "today") {
-      conditions.push("DATEDIFF(pt.tanggal_jatuh_tempo, CURDATE()) = 0");
+      conditions.push("(pt.tanggal_jatuh_tempo - CURRENT_DATE) = 0");
     } else if (statusFilter === "upcoming") {
-      conditions.push(
-        "DATEDIFF(pt.tanggal_jatuh_tempo, CURDATE()) BETWEEN 1 AND 3"
-      );
+      conditions.push("(pt.tanggal_jatuh_tempo - CURRENT_DATE) BETWEEN 1 AND 3");
     }
 
     if (search) {
-      const like = `%${search}%`;
+      params.push(`%${search}%`);
+      const idx = params.length;
       conditions.push(
-        `(pt.no_transaksi LIKE ? OR o.name LIKE ? OR c.full_name LIKE ? OR c.phone LIKE ? OR pi.brand LIKE ? OR pi.model_name LIKE ?)`
+        `(pt.no_transaksi ILIKE $${idx} OR o.name ILIKE $${idx} OR c.full_name ILIKE $${idx} OR c.phone ILIKE $${idx} OR pi.brand ILIKE $${idx} OR pi.model_name ILIKE $${idx})`
       );
-      params.push(like, like, like, like, like, like);
     }
 
     const whereSql = conditions.join(" AND ");
 
-    const [countRows] = await pool.query<CountRow[]>(
+    const countRes = await pool.query<CountRow>(
       `SELECT COUNT(*) AS total
        FROM pawn_transactions pt
        JOIN outlets o ON o.id = pt.outlet_id
@@ -92,7 +89,9 @@ export async function GET(req: Request) {
       params
     );
 
-    const [rows] = await pool.query<DueQueryRow[]>(
+    const limitIdx = params.length + 1;
+    const offsetIdx = params.length + 2;
+    const rowsRes = await pool.query<DueQueryRow>(
       `SELECT
          pt.id,
          pt.no_transaksi,
@@ -104,8 +103,8 @@ export async function GET(req: Request) {
          pi.brand,
          pi.model_name,
          pt.sisa_hutang,
-         DATE_FORMAT(pt.tanggal_jatuh_tempo, '%Y-%m-%d') AS tanggal_jatuh_tempo,
-         DATEDIFF(pt.tanggal_jatuh_tempo, CURDATE()) AS days_diff
+         TO_CHAR(pt.tanggal_jatuh_tempo, 'YYYY-MM-DD') AS tanggal_jatuh_tempo,
+         (pt.tanggal_jatuh_tempo - CURRENT_DATE) AS days_diff
        FROM pawn_transactions pt
        JOIN outlets o ON o.id = pt.outlet_id
        JOIN customers c ON c.id = pt.customer_id
@@ -113,11 +112,11 @@ export async function GET(req: Request) {
        JOIN item_categories ic ON ic.id = pi.category_id
        WHERE ${whereSql}
        ORDER BY pt.tanggal_jatuh_tempo ASC, pt.id DESC
-       LIMIT ? OFFSET ?`,
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       [...params, pageSize, offset]
     );
 
-    const items = rows.map((row) => {
+    const items = rowsRes.rows.map((row) => {
       const diff = Number(row.days_diff);
       let status: "overdue" | "today" | "upcoming" = "upcoming";
       let keterangan = `H-${diff}`;
@@ -143,7 +142,7 @@ export async function GET(req: Request) {
       };
     });
 
-    const s = summaryRows[0];
+    const s = summaryRes.rows[0];
     return NextResponse.json({
       summary: {
         todayCount: Number(s?.today_count ?? 0),
@@ -156,7 +155,7 @@ export async function GET(req: Request) {
         activeTotal: Number(s?.active_total ?? 0),
       },
       items,
-      total: Number(countRows[0]?.total ?? 0),
+      total: Number(countRes.rows[0]?.total ?? 0),
       page,
       pageSize,
     });

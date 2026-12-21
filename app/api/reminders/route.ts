@@ -27,7 +27,7 @@ export async function POST(req: Request) {
 
     await pool.query(
       `INSERT INTO reminder_logs (transaction_id, sent_by_staff_id, channel)
-       VALUES (?, ?, ?)`,
+       VALUES ($1, $2, $3)`,
       [body.transactionId, session.staffId, body.channel]
     );
 
