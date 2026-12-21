@@ -3,6 +3,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import StaffShell from "@/components/StaffShell";
+import Dropdown from "@/components/Dropdown";
 
 interface CategoryOption {
   id: number;
@@ -358,23 +359,21 @@ export default function GadaiBaruPage() {
                   2. Data barang
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
-                  <label className="flex flex-col gap-xs">
+                  <div className="flex flex-col gap-xs">
                     <span className="font-label text-label-md text-on-surface">
                       Kategori
                     </span>
-                    <select
+                    <Dropdown
+                      ariaLabel="Kategori barang"
                       value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                    >
-                      <option value="">-- Pilih Kategori --</option>
-                      {categories.map((cat) => (
-                        <option key={cat.id} value={String(cat.id)}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={setCategoryId}
+                      placeholder="-- Pilih Kategori --"
+                      options={categories.map((cat) => ({
+                        value: String(cat.id),
+                        label: cat.name,
+                      }))}
+                    />
+                  </div>
                   <label className="flex flex-col gap-xs">
                     <span className="font-label text-label-md text-on-surface">
                       Tipe

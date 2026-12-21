@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import StaffShell from "@/components/StaffShell";
+import Dropdown from "@/components/Dropdown";
 
 type DueStatus = "overdue" | "today" | "upcoming";
 
@@ -345,20 +346,22 @@ export default function DashboardPage() {
                 />
               </div>
 
-              <select
-                aria-label="Filter status"
+              <Dropdown
+                ariaLabel="Filter status"
                 value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as "all" | DueStatus);
+                onChange={(val) => {
+                  setStatusFilter(val as "all" | DueStatus);
                   setCurrentPage(1);
                 }}
-                className="rounded-md border border-[#D6D3D1] bg-[#FAF9F6] px-4 py-2 text-body-md text-[#1C1917] focus:border-[#C62828] focus:ring-1 focus:ring-[#C62828] focus:outline-none"
-              >
-                <option value="all">Semua Status</option>
-                <option value="overdue">Lewat Jatuh Tempo</option>
-                <option value="today">Hari Ini</option>
-                <option value="upcoming">H-3 Mendatang</option>
-              </select>
+                options={[
+                  { value: "all", label: "Semua Status" },
+                  { value: "overdue", label: "Lewat Jatuh Tempo" },
+                  { value: "today", label: "Hari Ini" },
+                  { value: "upcoming", label: "H-3 Mendatang" },
+                ]}
+                className="w-full sm:w-48"
+                triggerClassName="bg-[#FAF9F6]"
+              />
             </div>
           </div>
 

@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import StaffShell from "@/components/StaffShell";
+import Dropdown from "@/components/Dropdown";
 
 type TipePengajuan = "Indikasi Kecurangan" | "Proses Kerja" | "Lainnya";
 
@@ -243,35 +244,33 @@ export default function PengaduanPage() {
               )}
             </label>
 
-            <label className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-[#1C1917]">
                 Nama Cabang
               </span>
-              <select
+              <Dropdown
+                ariaLabel="Nama Cabang"
                 value={outletId}
-                onChange={(e) => {
-                  setOutletId(e.target.value);
+                onChange={(val) => {
+                  setOutletId(val);
                   if (errors.outletId) {
                     setErrors((prev) => ({ ...prev, outletId: "" }));
                   }
                 }}
-                className={`w-full rounded-md border ${
-                  errors.outletId ? "border-[#C62828]" : "border-[#D6D3D1]"
-                } bg-white px-4 py-2.5 text-body-md text-[#1C1917] focus:border-[#C62828] focus:ring-1 focus:ring-[#C62828] focus:outline-none`}
-              >
-                <option value="">Pilih cabang</option>
-                {outlets.map((outlet) => (
-                  <option key={outlet.id} value={String(outlet.id)}>
-                    {outlet.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Pilih cabang"
+                error={Boolean(errors.outletId)}
+                options={outlets.map((outlet) => ({
+                  value: String(outlet.id),
+                  label: outlet.name,
+                }))}
+                triggerClassName="py-2.5 px-4"
+              />
               {errors.outletId && (
                 <span className="text-xs font-medium text-[#C62828]">
                   {errors.outletId}
                 </span>
               )}
-            </label>
+            </div>
 
             <fieldset className="flex flex-col gap-2">
               <legend className="font-label text-label-md text-[#1C1917]">

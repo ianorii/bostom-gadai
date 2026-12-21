@@ -4,6 +4,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import StaffShell from "@/components/StaffShell";
+import Dropdown from "@/components/Dropdown";
+import PhotoCaptureCard from "@/components/PhotoCaptureCard";
 
 type TabKey = "fisik" | "layar" | "fungsi";
 
@@ -61,7 +63,21 @@ export default function CekPinjamanPage() {
   const [storageCapacity, setStorageCapacity] = useState("");
   const [baseEstimate, setBaseEstimate] = useState("");
 
+  // Atribut khusus kategori Kendaraan
+  const [vehicleColor, setVehicleColor] = useState("");
+  const [vehicleYear, setVehicleYear] = useState("");
+  const [licensePlate, setLicensePlate] = useState("");
+  const [engineOrFrameNumber, setEngineOrFrameNumber] = useState("");
+
+  // Atribut khusus kategori Emas / LM
+  const [goldKarat, setGoldKarat] = useState("");
+  const [goldWeight, setGoldWeight] = useState("");
+  const [goldCertNumber, setGoldCertNumber] = useState("");
+  const [goldCertStatus, setGoldCertStatus] = useState("");
+
   const [selected, setSelected] = useState<Record<string, number[]>>({});
+  const [primaryPhoto, setPrimaryPhoto] = useState<string | null>(null);
+  const [secondaryPhoto, setSecondaryPhoto] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -161,8 +177,16 @@ export default function CekPinjamanPage() {
     };
   }, [conditionGroups, selected]);
 
+  const selectedCategoryName =
+    categories.find((c) => String(c.id) === categoryId)?.name.toUpperCase() ?? "";
+  const isKendaraan = selectedCategoryName.includes("KENDARAAN");
+  const isEmas = selectedCategoryName.includes("EMAS");
+  const isElektronik = !isKendaraan && !isEmas;
+
   const parsedBase = Number(baseEstimate.replace(/\D/g, "")) || 0;
-  const maxCeiling = Math.max(0, parsedBase - totalDeduction);
+  const appliedDeduction = isElektronik ? totalDeduction : 0;
+  const appliedNonNormal = isElektronik ? totalNonNormal : 0;
+  const maxCeiling = Math.max(0, parsedBase - appliedDeduction);
   const recommendedLoan = Math.max(0, Math.round(maxCeiling * 0.9));
 
   const activeGroups = conditionGroups.filter((g) => g.tab === activeTab);
@@ -189,190 +213,406 @@ export default function CekPinjamanPage() {
           </div>
         )}
 
+        {/* Pilihan Kategori */}
+        <section className="surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:px-xl sm:py-lg flex flex-col sm:flex-row sm:items-center gap-md">
+          <label
+            htmlFor="cek-pinjaman-kategori"
+            className="font-label text-label-lg text-on-surface sm:w-44 shrink-0"
+          >
+            Kategori <span className="text-[#C62828]">*</span>
+          </label>
+          <Dropdown
+            id="cek-pinjaman-kategori"
+            value={categoryId}
+            onChange={setCategoryId}
+            placeholder="-- Pilih Kategori --"
+            options={categories.map((cat) => ({
+              value: String(cat.id),
+              label: cat.name,
+            }))}
+            className="flex-1 min-w-0"
+          />
+        </section>
+
         {/* 1. Foto Barang */}
         <section className="surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col gap-lg">
           <h2 className="font-headline text-headline-md text-on-surface">
             1. Foto Barang
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-lg items-stretch">
-            <div className="border border-outline-variant rounded-xl p-md bg-surface-container-low flex flex-col gap-md">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-label text-label-lg text-on-surface">
-                  Foto Reboot + SIM Card Cabut
-                </span>
-              </div>
-              <div className="w-full h-36 rounded-lg border border-dashed border-outline bg-surface-container flex flex-col items-center justify-center gap-xs text-on-surface-variant">
-                <span className="material-symbols-outlined text-headline-lg text-primary">
-                  smartphone
+          {isElektronik ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-lg items-stretch">
+              <PhotoCaptureCard
+                title="Foto Reboot + SIM Card Cabut"
+                icon="smartphone"
+                value={primaryPhoto}
+                onChange={setPrimaryPhoto}
+              />
+
+              <PhotoCaptureCard
+                title="Layar Putih"
+                icon="brightness_high"
+                value={secondaryPhoto}
+                onChange={setSecondaryPhoto}
+                whiteBackground
+              />
+
+              <div className="border border-outline-variant rounded-xl p-md bg-surface-container-low flex flex-col items-center justify-center text-center gap-sm">
+                <div className="p-sm bg-surface-container-lowest rounded-lg border border-outline-variant">
+                  <span className="material-symbols-outlined text-[64px] text-[#1C1917]">
+                    qr_code_2
+                  </span>
+                </div>
+                <span className="font-label text-label-md text-on-surface">
+                  QR Layar Putih HP Nasabah
                 </span>
                 <span className="font-body text-body-sm text-on-surface-variant">
-                  Belum ada foto diunggah
+                  Minta nasabah scan untuk menampilkan layar putih penuh.
                 </span>
               </div>
-              <button
-                type="button"
-                className="w-full py-1.5 px-md rounded-md border border-outline bg-surface-container-lowest text-on-surface hover:bg-surface-container font-label text-label-md transition-colors"
-              >
-                Pilih Foto
-              </button>
             </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-lg items-stretch">
+              <PhotoCaptureCard
+                title={
+                  isKendaraan
+                    ? "Foto Kendaraan (Depan & Samping)"
+                    : "Foto Fisik Emas / LM"
+                }
+                icon={isKendaraan ? "directions_car" : "diamond"}
+                value={primaryPhoto}
+                onChange={setPrimaryPhoto}
+              />
 
-            <div className="border border-outline-variant rounded-xl p-md bg-surface-container-low flex flex-col gap-md">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-label text-label-lg text-on-surface">
-                  Layar Putih
-                </span>
-              </div>
-              <div className="w-full h-36 rounded-lg border border-dashed border-outline bg-surface-container-lowest flex flex-col items-center justify-center gap-xs text-on-surface-variant">
-                <span className="material-symbols-outlined text-headline-lg text-primary">
-                  brightness_high
-                </span>
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  Belum ada foto diunggah
-                </span>
-              </div>
-              <button
-                type="button"
-                className="w-full py-1.5 px-md rounded-md border border-outline bg-surface-container-lowest text-on-surface hover:bg-surface-container font-label text-label-md transition-colors"
-              >
-                Pilih Foto
-              </button>
+              <PhotoCaptureCard
+                title={isKendaraan ? "Foto STNK / BPKB" : "Foto Sertifikat"}
+                icon={isKendaraan ? "description" : "verified"}
+                value={secondaryPhoto}
+                onChange={setSecondaryPhoto}
+              />
             </div>
-
-            <div className="border border-outline-variant rounded-xl p-md bg-surface-container-low flex flex-col items-center justify-center text-center gap-sm">
-              <div className="p-sm bg-surface-container-lowest rounded-lg border border-outline-variant">
-                <span className="material-symbols-outlined text-[64px] text-[#1C1917]">
-                  qr_code_2
-                </span>
-              </div>
-              <span className="font-label text-label-md text-on-surface">
-                QR Layar Putih HP Nasabah
-              </span>
-              <span className="font-body text-body-sm text-on-surface-variant">
-                Minta nasabah scan untuk menampilkan layar putih penuh.
-              </span>
-            </div>
-          </div>
+          )}
         </section>
 
         {/* 2. Data Item & 3. Atribut */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-xl">
-          <section className="lg:col-span-2 surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col gap-lg">
-            <h2 className="font-headline text-headline-md text-on-surface">
-              2. Data Item
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
-              <label className="flex flex-col gap-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  Kategori <span className="text-[#C62828]">*</span>
-                </span>
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                >
-                  <option value="">-- Pilih Kategori --</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={String(cat.id)}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  Tipe
-                </span>
-                <input
-                  type="text"
-                  value={itemType}
-                  onChange={(e) => setItemType(e.target.value)}
-                  placeholder="Contoh: Smartphone"
-                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  Merk
-                </span>
-                <input
-                  type="text"
-                  value={brand}
-                  onChange={(e) => setBrand(e.target.value)}
-                  placeholder="Masukkan merk barang"
-                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  Item / Model
-                </span>
-                <input
-                  type="text"
-                  value={modelName}
-                  onChange={(e) => setModelName(e.target.value)}
-                  placeholder="Masukkan model barang"
-                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                />
-              </label>
-
-              <div className="sm:col-span-2 flex flex-col gap-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  IMEI / Serial Number
-                </span>
-                <div className="flex items-center gap-sm">
-                  <input
-                    type="text"
-                    value={imei}
-                    onChange={(e) => setImei(e.target.value)}
-                    placeholder="Masukkan IMEI atau serial number"
-                    className="flex-1 min-w-0 rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-xs px-lg py-2 rounded-md bg-surface-container border border-outline text-on-surface hover:bg-surface-container-high font-label text-label-md shrink-0 transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-title-md">
-                      qr_code_scanner
-                    </span>
-                    <span>Scan</span>
-                  </button>
+          {isKendaraan ? (
+            <section className="lg:col-span-2 surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col gap-lg">
+              <div className="flex items-start gap-md pb-md border-b border-outline-variant">
+                <div className="w-10 h-10 rounded-lg bg-surface-container text-[#1C1917] flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-[22px]">
+                    directions_car
+                  </span>
+                </div>
+                <div>
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    Informasi Dasar Kendaraan
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    Lengkapi informasi dasar kendaraan dengan data yang sesuai.
+                  </p>
                 </div>
               </div>
 
-              <div className="sm:col-span-2 flex items-center gap-sm">
-                <input
-                  id="batangan"
-                  type="checkbox"
-                  checked={isBatangan}
-                  onChange={(e) => setIsBatangan(e.target.checked)}
-                  className="rounded border-outline text-primary focus:ring-primary accent-primary"
-                />
-                <label
-                  htmlFor="batangan"
-                  className="font-label text-label-lg text-on-surface"
-                >
-                  Batangan (Unit saja tanpa dus &amp; aksesoris)
+              <div className="flex flex-col gap-lg">
+                <label className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Tipe <span className="text-[#C62828]">*</span>
+                  </span>
+                  <div className="flex items-stretch rounded-md border border-outline bg-surface-container-lowest overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+                    <span className="w-11 flex items-center justify-center bg-surface-container-low border-r border-outline-variant text-on-surface shrink-0">
+                      <span className="material-symbols-outlined text-[18px]">
+                        directions_car
+                      </span>
+                    </span>
+                    <input
+                      type="text"
+                      value={itemType}
+                      onChange={(e) => setItemType(e.target.value)}
+                      placeholder="Contoh: Motor Biasa / Mobil"
+                      className="flex-1 min-w-0 px-md py-sm text-body-md text-on-surface bg-transparent focus:outline-none"
+                    />
+                  </div>
                 </label>
+
+                <label className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Merk <span className="text-[#C62828]">*</span>
+                  </span>
+                  <div className="flex items-stretch rounded-md border border-outline bg-surface-container-lowest overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+                    <span className="w-11 flex items-center justify-center bg-surface-container-low border-r border-outline-variant text-on-surface shrink-0">
+                      <span className="material-symbols-outlined text-[18px]">
+                        shield
+                      </span>
+                    </span>
+                    <input
+                      type="text"
+                      value={brand}
+                      onChange={(e) => setBrand(e.target.value)}
+                      placeholder="Masukkan merk kendaraan"
+                      className="flex-1 min-w-0 px-md py-sm text-body-md text-on-surface bg-transparent focus:outline-none"
+                    />
+                  </div>
+                </label>
+
+                <label className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Model / Item <span className="text-[#C62828]">*</span>
+                  </span>
+                  <div className="flex items-stretch rounded-md border border-outline bg-surface-container-lowest overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+                    <span className="w-11 flex items-center justify-center bg-surface-container-low border-r border-outline-variant text-on-surface shrink-0">
+                      <span className="material-symbols-outlined text-[18px]">
+                        directions_car
+                      </span>
+                    </span>
+                    <input
+                      type="text"
+                      value={modelName}
+                      onChange={(e) => setModelName(e.target.value)}
+                      placeholder="Masukkan model kendaraan"
+                      className="flex-1 min-w-0 px-md py-sm text-body-md text-on-surface bg-transparent focus:outline-none"
+                    />
+                  </div>
+                </label>
+
+                <div className="flex flex-col gap-sm pt-xs">
+                  <div>
+                    <h3 className="font-label text-label-lg text-on-surface">
+                      Atribut Item <span className="text-[#C62828]">*</span>
+                    </h3>
+                    <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                      Lengkapi atribut sesuai master item. Warna dan tahun (jika
+                      ada) otomatis tersimpan dari atribut yang dipilih.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg pt-xs">
+                    <label className="flex flex-col gap-xs">
+                      <span className="font-label text-label-md uppercase tracking-wide text-on-surface">
+                        WARNA <span className="text-[#C62828]">*</span>
+                      </span>
+                      <input
+                        type="text"
+                        value={vehicleColor}
+                        onChange={(e) => setVehicleColor(e.target.value)}
+                        placeholder="Masukkan warna kendaraan"
+                        className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-xs">
+                      <span className="font-label text-label-md uppercase tracking-wide text-on-surface">
+                        TAHUN <span className="text-[#C62828]">*</span>
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={vehicleYear}
+                        onChange={(e) =>
+                          setVehicleYear(e.target.value.replace(/\D/g, ""))
+                        }
+                        placeholder="Contoh: 2022"
+                        className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </section>
+          ) : isEmas ? (
+            <section className="lg:col-span-2 surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col gap-lg">
+              <div className="flex items-start gap-md pb-md border-b border-outline-variant">
+                <div className="w-10 h-10 rounded-lg bg-surface-container text-[#1C1917] flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-[22px]">
+                    diamond
+                  </span>
+                </div>
+                <div>
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    Informasi Dasar Emas / LM
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    Lengkapi data kadar, berat, dan sertifikat emas atau logam
+                    mulia.
+                  </p>
+                </div>
               </div>
 
-              <label className="sm:col-span-2 flex flex-col gap-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  Keterangan Tambahan
-                </span>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Catatan kondisi khusus unit..."
-                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                />
-              </label>
-            </div>
-          </section>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
+                <label className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Tipe / Bentuk <span className="text-[#C62828]">*</span>
+                  </span>
+                  <input
+                    type="text"
+                    value={itemType}
+                    onChange={(e) => setItemType(e.target.value)}
+                    placeholder="Contoh: Logam Mulia / Perhiasan"
+                    className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Merk / Penerbit <span className="text-[#C62828]">*</span>
+                  </span>
+                  <input
+                    type="text"
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    placeholder="Contoh: Antam / UBS"
+                    className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Kadar / Karat <span className="text-[#C62828]">*</span>
+                  </span>
+                  <input
+                    type="text"
+                    value={goldKarat}
+                    onChange={(e) => setGoldKarat(e.target.value)}
+                    placeholder="Contoh: 24K / 999.9"
+                    className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Berat (gram) <span className="text-[#C62828]">*</span>
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={goldWeight}
+                    onChange={(e) => setGoldWeight(e.target.value)}
+                    placeholder="Contoh: 5.0"
+                    className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="sm:col-span-2 flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Nomor Seri Sertifikat
+                  </span>
+                  <input
+                    type="text"
+                    value={goldCertNumber}
+                    onChange={(e) => setGoldCertNumber(e.target.value)}
+                    placeholder="Masukkan nomor seri jika ada"
+                    className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                </label>
+              </div>
+            </section>
+          ) : (
+            <section className="lg:col-span-2 surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col gap-lg">
+              <h2 className="font-headline text-headline-md text-on-surface">
+                2. Data Item
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
+                <div className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Tipe
+                  </span>
+                  <Dropdown
+                    ariaLabel="Tipe barang elektronik"
+                    value={itemType}
+                    onChange={setItemType}
+                    placeholder="-- Pilih Tipe --"
+                    options={[
+                      { value: "Smartphone", label: "Smartphone" },
+                      { value: "Laptop", label: "Laptop" },
+                      { value: "Tablet", label: "Tablet" },
+                      { value: "Kamera", label: "Kamera" },
+                      { value: "Televisi", label: "Televisi" },
+                      { value: "Konsol Game", label: "Konsol Game" },
+                      { value: "Smartwatch", label: "Smartwatch" },
+                      { value: "Lainnya", label: "Lainnya" },
+                    ]}
+                  />
+                </div>
+
+                <label className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Merk
+                  </span>
+                  <input
+                    type="text"
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    placeholder="Masukkan merk barang"
+                    className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="sm:col-span-2 flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Item / Model
+                  </span>
+                  <input
+                    type="text"
+                    value={modelName}
+                    onChange={(e) => setModelName(e.target.value)}
+                    placeholder="Masukkan model barang"
+                    className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                </label>
+
+                <div className="sm:col-span-2 flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    IMEI / Serial Number
+                  </span>
+                  <div className="flex items-center gap-sm">
+                    <input
+                      type="text"
+                      value={imei}
+                      onChange={(e) => setImei(e.target.value)}
+                      placeholder="Masukkan IMEI atau serial number"
+                      className="flex-1 min-w-0 rounded-md border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-xs px-lg py-2 rounded-md bg-surface-container border border-outline text-on-surface hover:bg-surface-container-high font-label text-label-md shrink-0 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-title-md">
+                        qr_code_scanner
+                      </span>
+                      <span>Scan</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2 flex items-center gap-sm">
+                  <input
+                    id="batangan"
+                    type="checkbox"
+                    checked={isBatangan}
+                    onChange={(e) => setIsBatangan(e.target.checked)}
+                    className="rounded border-outline text-primary focus:ring-primary accent-primary"
+                  />
+                  <label
+                    htmlFor="batangan"
+                    className="font-label text-label-lg text-on-surface"
+                  >
+                    Batangan (Unit saja tanpa dus &amp; aksesoris)
+                  </label>
+                </div>
+
+                <label className="sm:col-span-2 flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Keterangan Tambahan
+                  </span>
+                  <textarea
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Catatan kondisi khusus unit..."
+                    className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                </label>
+              </div>
+            </section>
+          )}
 
           {/* 3. Atribut */}
           <section className="surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col justify-between gap-lg">
@@ -380,42 +620,101 @@ export default function CekPinjamanPage() {
               <h2 className="font-headline text-headline-md text-on-surface">
                 3. Atribut
               </h2>
-              <label className="flex flex-col gap-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  Kartu / Sinyal
-                </span>
-                <select
-                  value={signalStatus}
-                  onChange={(e) => setSignalStatus(e.target.value)}
-                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                >
-                  <option value="">-- Pilih --</option>
-                  <option value="Resmi Indonesia (All Operator)">
-                    Resmi Indonesia (All Operator)
-                  </option>
-                  <option value="WiFi Only">WiFi Only</option>
-                  <option value="Terdaftar Bea Cukai">
-                    Terdaftar Bea Cukai
-                  </option>
-                </select>
-              </label>
 
-              <label className="flex flex-col gap-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  Kapasitas ROM
-                </span>
-                <select
-                  value={storageCapacity}
-                  onChange={(e) => setStorageCapacity(e.target.value)}
-                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                >
-                  <option value="">-- Pilih --</option>
-                  <option value="128 GB">128 GB</option>
-                  <option value="256 GB">256 GB</option>
-                  <option value="512 GB">512 GB</option>
-                  <option value="1 TB">1 TB</option>
-                </select>
-              </label>
+              {isKendaraan ? (
+                <>
+                  <label className="flex flex-col gap-xs">
+                    <span className="font-label text-label-md text-on-surface">
+                      Nomor Polisi / Plat
+                    </span>
+                    <input
+                      type="text"
+                      value={licensePlate}
+                      onChange={(e) =>
+                        setLicensePlate(e.target.value.toUpperCase())
+                      }
+                      placeholder="Contoh: B 1234 XYZ"
+                      className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-xs">
+                    <span className="font-label text-label-md text-on-surface">
+                      Nomor Mesin / Rangka
+                    </span>
+                    <input
+                      type="text"
+                      value={engineOrFrameNumber}
+                      onChange={(e) =>
+                        setEngineOrFrameNumber(e.target.value.toUpperCase())
+                      }
+                      placeholder="Masukkan nomor mesin atau rangka"
+                      className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                  </label>
+                </>
+              ) : isEmas ? (
+                <div className="flex flex-col gap-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Kelengkapan Sertifikat
+                  </span>
+                  <Dropdown
+                    ariaLabel="Kelengkapan Sertifikat"
+                    value={goldCertStatus}
+                    onChange={setGoldCertStatus}
+                    placeholder="-- Pilih --"
+                    options={[
+                      {
+                        value: "Sertifikat Lengkap",
+                        label: "Sertifikat Lengkap",
+                      },
+                      { value: "Tanpa Sertifikat", label: "Tanpa Sertifikat" },
+                    ]}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-xs">
+                    <span className="font-label text-label-md text-on-surface">
+                      Kartu / Sinyal
+                    </span>
+                    <Dropdown
+                      ariaLabel="Kartu / Sinyal"
+                      value={signalStatus}
+                      onChange={setSignalStatus}
+                      placeholder="-- Pilih --"
+                      options={[
+                        {
+                          value: "Resmi Indonesia (All Operator)",
+                          label: "Resmi Indonesia (All Operator)",
+                        },
+                        { value: "WiFi Only", label: "WiFi Only" },
+                        {
+                          value: "Terdaftar Bea Cukai",
+                          label: "Terdaftar Bea Cukai",
+                        },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-xs">
+                    <span className="font-label text-label-md text-on-surface">
+                      Kapasitas ROM
+                    </span>
+                    <Dropdown
+                      ariaLabel="Kapasitas ROM"
+                      value={storageCapacity}
+                      onChange={setStorageCapacity}
+                      placeholder="-- Pilih --"
+                      options={[
+                        { value: "128 GB", label: "128 GB" },
+                        { value: "256 GB", label: "256 GB" },
+                        { value: "512 GB", label: "512 GB" },
+                        { value: "1 TB", label: "1 TB" },
+                      ]}
+                    />
+                  </div>
+                </>
+              )}
 
               <label className="flex flex-col gap-xs">
                 <span className="font-label text-label-md text-on-surface">
@@ -427,24 +726,26 @@ export default function CekPinjamanPage() {
                   value={baseEstimate}
                   onChange={(e) => setBaseEstimate(e.target.value)}
                   placeholder="Masukkan harga acuan"
-                  className="rounded-lg border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </label>
 
-              <div className="rounded-lg bg-surface-container-low border border-outline-variant p-md flex items-center justify-between text-xs">
-                <span className="text-on-surface-variant font-medium">
-                  Temuan non-normal
-                </span>
-                <span
-                  className={`font-semibold tabular-nums ${
-                    totalNonNormal > 0
-                      ? "text-status-today-text"
-                      : "text-status-success-text"
-                  }`}
-                >
-                  {totalNonNormal}
-                </span>
-              </div>
+              {isElektronik && (
+                <div className="rounded-lg bg-surface-container-low border border-outline-variant p-md flex items-center justify-between text-xs">
+                  <span className="text-on-surface-variant font-medium">
+                    Temuan non-normal
+                  </span>
+                  <span
+                    className={`font-semibold tabular-nums ${
+                      totalNonNormal > 0
+                        ? "text-status-today-text"
+                        : "text-status-success-text"
+                    }`}
+                  >
+                    {totalNonNormal}
+                  </span>
+                </div>
+              )}
             </div>
 
             <button
@@ -465,97 +766,126 @@ export default function CekPinjamanPage() {
 
         {/* 4. Kondisi Barang (loaded from MySQL) */}
         <section className="surface-card bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-xl flex flex-col gap-lg">
-          <div className="flex flex-wrap items-center justify-between gap-md">
-            <div>
-              <h2 className="font-headline text-headline-md text-on-surface">
-                4. Kondisi barang
-              </h2>
-              <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                Pilih temuan sesuai pemeriksaan fisik per kategori.
-              </p>
-            </div>
-
-            <div
-              role="tablist"
-              aria-label="Kategori kondisi barang"
-              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-md bg-surface-container border border-outline-variant"
-            >
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.key;
-                const count = tabCounts[tab.key];
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm text-xs font-semibold transition-colors ${
-                      isActive
-                        ? "bg-surface-container-lowest text-on-surface shadow-sm"
-                        : "text-on-surface-variant hover:text-on-surface"
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[16px]">
-                      {tab.icon}
-                    </span>
-                    <span>{tab.label}</span>
-                    {count > 0 && (
-                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-[11px] tabular-nums">
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {loadingMaster ? (
-            <p className="text-sm text-on-surface-variant py-6">
-              Memuat checklist kondisi dari database...
-            </p>
-          ) : activeGroups.length === 0 ? (
-            <p className="text-sm text-on-surface-variant py-6">
-              Belum ada data grup kondisi pada kategori ini.
-            </p>
-          ) : (
-            <div
-              role="tabpanel"
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg pt-xs"
-            >
-              {activeGroups.map((group) => (
-                <div
-                  key={group.key}
-                  className="flex flex-col gap-xs p-4 rounded-xl bg-surface-container-low border border-outline-variant"
-                >
-                  <span className="font-label text-label-md text-on-surface-variant">
-                    {group.label}
-                    {group.mode === "single" ? " · Pilih 1" : ""}
-                  </span>
-                  <div className="flex flex-wrap gap-xs pt-1">
-                    {group.options.map((opt) => {
-                      const active = (selected[group.key] ?? []).includes(
-                        opt.id
-                      );
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => toggleChip(group, opt)}
-                          className={
-                            active
-                              ? "px-md py-1 rounded-md text-label-md font-label bg-primary text-on-primary transition-colors duration-state-change"
-                              : "px-md py-1 rounded-md text-label-md font-label bg-surface-container-lowest text-on-surface border border-outline-variant hover:border-outline transition-colors duration-state-change"
-                          }
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+          {isElektronik ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-md">
+                <div>
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    4. Kondisi barang
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    Pilih temuan sesuai pemeriksaan fisik per kategori.
+                  </p>
                 </div>
-              ))}
+
+                <div
+                  role="tablist"
+                  aria-label="Kategori kondisi barang"
+                  className="inline-flex flex-wrap items-center gap-1 p-1 rounded-md bg-surface-container border border-outline-variant"
+                >
+                  {tabs.map((tab) => {
+                    const isActive = activeTab === tab.key;
+                    const count = tabCounts[tab.key];
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setActiveTab(tab.key)}
+                        className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm text-xs font-semibold transition-colors ${
+                          isActive
+                            ? "bg-surface-container-lowest text-on-surface shadow-sm"
+                            : "text-on-surface-variant hover:text-on-surface"
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-[16px]">
+                          {tab.icon}
+                        </span>
+                        <span>{tab.label}</span>
+                        {count > 0 && (
+                          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-[11px] tabular-nums">
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {loadingMaster ? (
+                <p className="text-sm text-on-surface-variant py-6">
+                  Memuat checklist kondisi dari database...
+                </p>
+              ) : activeGroups.length === 0 ? (
+                <p className="text-sm text-on-surface-variant py-6">
+                  Belum ada data grup kondisi pada kategori ini.
+                </p>
+              ) : (
+                <div
+                  role="tabpanel"
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg pt-xs"
+                >
+                  {activeGroups.map((group) => (
+                    <div
+                      key={group.key}
+                      className="flex flex-col gap-xs p-4 rounded-xl bg-surface-container-low border border-outline-variant"
+                    >
+                      <span className="font-label text-label-md text-on-surface-variant">
+                        {group.label}
+                        {group.mode === "single" ? " · Pilih 1" : ""}
+                      </span>
+                      <div className="flex flex-wrap gap-xs pt-1">
+                        {group.options.map((opt) => {
+                          const active = (selected[group.key] ?? []).includes(
+                            opt.id
+                          );
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => toggleChip(group, opt)}
+                              className={
+                                active
+                                  ? "px-md py-1 rounded-md text-label-md font-label bg-primary text-on-primary transition-colors duration-state-change"
+                                  : "px-md py-1 rounded-md text-label-md font-label bg-surface-container-lowest text-on-surface border border-outline-variant hover:border-outline transition-colors duration-state-change"
+                              }
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex flex-col gap-md">
+              <div>
+                <h2 className="font-headline text-headline-md text-on-surface">
+                  4. Kondisi barang
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                  Checklist pemeriksaan layar dan fungsi hanya berlaku untuk
+                  kategori ELEKTRONIK. Tambahkan catatan kondisi fisik{" "}
+                  {isKendaraan ? "kendaraan" : "emas / logam mulia"} di bawah
+                  ini.
+                </p>
+              </div>
+              <textarea
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={
+                  isKendaraan
+                    ? "Catatan kondisi bodi, mesin, pajak, dan kelengkapan surat..."
+                    : "Catatan kondisi fisik, keaslian, dan kelengkapan sertifikat..."
+                }
+                className="rounded-md border border-outline bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+              />
             </div>
           )}
         </section>
@@ -626,13 +956,13 @@ export default function CekPinjamanPage() {
                   {formatRupiah(maxCeiling)}
                 </span>
               </div>
-              {totalDeduction > 0 && (
+              {appliedDeduction > 0 && (
                 <div className="flex items-center justify-between gap-md pt-sm border-t border-outline-variant text-xs">
                   <span className="text-on-surface-variant">
-                    Potongan kondisi ({totalNonNormal} temuan)
+                    Potongan kondisi ({appliedNonNormal} temuan)
                   </span>
                   <span className="font-semibold text-status-today-text tabular-nums">
-                    -{formatRupiah(totalDeduction)}
+                    -{formatRupiah(appliedDeduction)}
                   </span>
                 </div>
               )}
