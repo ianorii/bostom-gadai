@@ -6,7 +6,7 @@ SELECT o.id, v.username, '$2b$10$eDaGRVdACUZAKNLc0zPD9eJSFg1w/T9Ld0QCYhNGpacyVdD
 FROM (VALUES
   ('Outlet Jakarta Selatan — Kemang', 'raka.pratama', 'Raka Pratama', 'ADMIN'),
   ('Outlet Bandung — Dago', 'dina.sari', 'Dina Sari', 'HEAD_OUTLET'),
-  ('Outlet Surabaya — Darmo', 'budi.hartono', 'Budi Hartono', 'STAFF')
+  ('Outlet Surabaya — Darmo', 'ahmad.zikra', 'Ahmad Zikra', 'STAFF')
 ) AS v(outlet_name, username, full_name, role)
 JOIN outlets o ON o.name = v.outlet_name
 ON CONFLICT (username) DO NOTHING;
@@ -47,7 +47,7 @@ BEGIN
   SELECT id INTO v_outlet_sby FROM outlets WHERE city = 'Surabaya' LIMIT 1;
   SELECT id INTO v_staff_jkt FROM staff WHERE username = 'raka.pratama' LIMIT 1;
   SELECT id INTO v_staff_bdg FROM staff WHERE username = 'dina.sari' LIMIT 1;
-  SELECT id INTO v_staff_sby FROM staff WHERE username = 'budi.hartono' LIMIT 1;
+  SELECT id INTO v_staff_sby FROM staff WHERE username = 'ahmad.zikra' LIMIT 1;
 
   FOR v_rec IN
     SELECT * FROM (VALUES

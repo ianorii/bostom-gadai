@@ -131,10 +131,6 @@ export default function PengaduanPage() {
           <h1 className="font-headline text-headline-lg text-[#1C1917]">
             Pengaduan &amp; Pelaporan
           </h1>
-          <p className="font-body text-body-md text-[#57534E] mt-0.5">
-            Laporkan indikasi kecurangan, kendala proses kerja, atau masukan
-            lainnya secara langsung.
-          </p>
         </div>
 
         {submitError && (
@@ -181,14 +177,6 @@ export default function PengaduanPage() {
             <h2 className="font-headline text-headline-md text-white">
               Form Pelaporan
             </h2>
-            <span
-              aria-hidden="true"
-              className="w-9 h-9 rounded-full bg-[#F9B826] text-[#1C1917] flex items-center justify-center shrink-0"
-            >
-              <span className="material-symbols-outlined text-[20px]">
-                person
-              </span>
-            </span>
           </div>
 
           <form

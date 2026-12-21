@@ -198,10 +198,6 @@ export default function CekPinjamanPage() {
           <h1 className="font-headline text-headline-lg text-on-surface">
             Cek Pinjaman &amp; Taksiran Barang
           </h1>
-          <p className="font-body text-body-md text-on-surface-variant mt-0.5">
-            Lengkapi foto inspeksi, identitas perangkat, dan kondisi fisik untuk
-            menghitung estimasi nilai pinjaman.
-          </p>
         </div>
 
         {masterError && (

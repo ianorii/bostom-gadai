@@ -194,10 +194,6 @@ export default function DashboardPage() {
             <h1 className="font-headline text-headline-lg text-on-surface">
               Dashboard Operasional
             </h1>
-            <p className="font-body text-body-md text-on-surface-variant mt-0.5">
-              Pantau tagihan jatuh tempo dan sisa hutang seluruh outlet hari
-              ini.
-            </p>
           </div>
           <Link
             href="/gadai-baru"
@@ -232,11 +228,6 @@ export default function DashboardPage() {
               <span className="font-label text-label-lg text-[#57534E]">
                 Jatuh Tempo Hari Ini
               </span>
-              <span className="w-8 h-8 rounded-lg bg-[#FEF3C7] text-[#B45309] flex items-center justify-center">
-                <span className="material-symbols-outlined text-title-md">
-                  schedule
-                </span>
-              </span>
             </div>
             <div>
               <p className="font-headline text-headline-lg text-[#1C1917] tabular-nums">
@@ -252,11 +243,6 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <span className="font-label text-label-lg text-[#57534E]">
                 Jatuh Tempo H-3
-              </span>
-              <span className="w-8 h-8 rounded-lg bg-[#F5F4F0] text-[#1C1917] flex items-center justify-center">
-                <span className="material-symbols-outlined text-title-md">
-                  calendar_today
-                </span>
               </span>
             </div>
             <div>
@@ -274,11 +260,6 @@ export default function DashboardPage() {
               <span className="font-label text-label-lg text-[#57534E]">
                 Lewat Jatuh Tempo
               </span>
-              <span className="w-8 h-8 rounded-lg bg-[#FEE2E2] text-[#C62828] flex items-center justify-center">
-                <span className="material-symbols-outlined text-title-md">
-                  warning
-                </span>
-              </span>
             </div>
             <div>
               <p className="font-headline text-headline-lg text-[#C62828] tabular-nums">
@@ -294,11 +275,6 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <span className="font-label text-label-lg text-[#57534E]">
                 Total Sisa Hutang
-              </span>
-              <span className="w-8 h-8 rounded-lg bg-[#FEF3C7] text-[#B45309] flex items-center justify-center">
-                <span className="material-symbols-outlined text-title-md">
-                  payments
-                </span>
               </span>
             </div>
             <div>
