@@ -1,7 +1,7 @@
 // Halaman wizard 4 langkah untuk menginput transaksi gadai baru dan menampilkan ringkasan langsung.
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import StaffShell from "@/components/StaffShell";
 
 const stepLabels = [
@@ -13,7 +13,16 @@ const stepLabels = [
 
 export default function GadaiBaruPage() {
   const [step, setStep] = useState(1);
-  const [submitted, setSubmitted] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewOpen]);
 
   // Step 1
   const [nik, setNik] = useState("3174051208940003");
@@ -69,21 +78,6 @@ export default function GadaiBaruPage() {
     setStep(3);
   };
 
-  const handleReset = () => {
-    setSubmitted(false);
-    setStep(1);
-    setNik("");
-    setNama("");
-    setHp("");
-    setAlamat("");
-    setNamaItem("");
-    setImei("");
-    setPinjaman("Rp 0");
-    setNikErr("");
-    setNamaErr("");
-    setItemErr("");
-  };
-
   return (
     <StaffShell defaultOutlet="jaksel">
       <main className="p-4 sm:p-xl flex flex-col gap-xl w-full">
@@ -92,35 +86,6 @@ export default function GadaiBaruPage() {
             Input transaksi gadai baru
           </h1>
         </div>
-
-        {submitted && (
-          <div
-            role="status"
-            className="rounded-xl bg-status-success-bg text-status-success-text px-lg py-md flex flex-wrap items-center justify-between gap-md load-reveal"
-          >
-            <div className="flex items-center gap-sm">
-              <span className="material-symbols-outlined text-title-md shrink-0">
-                check_circle
-              </span>
-              <div>
-                <span className="font-label text-label-lg">
-                  Transaksi GD-2612-0301 berhasil disimpan
-                </span>
-                <p className="font-body text-body-sm">
-                  Surat bukti gadai siap dicetak dan dana pinjaman dapat
-                  dicairkan kepada nasabah.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="px-lg py-xs rounded-full bg-surface-container-lowest text-status-success-text font-label text-label-md hover:opacity-90"
-            >
-              Buat transaksi baru
-            </button>
-          </div>
-        )}
 
         {/* 4-Step Indicator */}
         <nav
@@ -139,7 +104,7 @@ export default function GadaiBaruPage() {
                   active
                     ? "flex items-center gap-sm px-md py-sm rounded-lg bg-primary text-on-primary text-left transition-colors"
                     : done
-                    ? "flex items-center gap-sm px-md py-sm rounded-lg bg-primary-container text-on-primary-container text-left transition-colors"
+                    ? "flex items-center gap-sm px-md py-sm rounded-lg bg-[#FEF3C7] text-[#1C1917] text-left transition-colors"
                     : "flex items-center gap-sm px-md py-sm rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface text-left transition-colors"
                 }
               >
@@ -148,7 +113,7 @@ export default function GadaiBaruPage() {
                     active
                       ? "w-6 h-6 rounded-full bg-surface-container-lowest text-primary flex items-center justify-center font-label text-label-md shrink-0"
                       : done
-                      ? "w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md shrink-0"
+                      ? "w-6 h-6 rounded-full bg-[#F9B826] text-[#1C1917] flex items-center justify-center font-label text-label-md shrink-0"
                       : "w-6 h-6 rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center font-label text-label-md shrink-0"
                   }
                 >
@@ -432,9 +397,6 @@ export default function GadaiBaruPage() {
                   <h2 className="font-headline text-headline-md text-on-surface">
                     4. Konfirmasi &amp; cetak struk
                   </h2>
-                  <span className="px-md py-xs rounded-full bg-status-success-bg text-status-success-text font-label text-label-md">
-                    Siap dicairkan
-                  </span>
                 </div>
                 <div className="bg-surface-container-low border border-outline-variant rounded-xl p-lg flex flex-col gap-md">
                   <div className="flex flex-wrap justify-between gap-2">
@@ -488,7 +450,7 @@ export default function GadaiBaruPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSubmitted(true)}
+                    onClick={() => setPreviewOpen(true)}
                     className="btn-primary-craft inline-flex items-center gap-sm px-xl py-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg"
                   >
                     <span className="material-symbols-outlined text-title-md">
@@ -559,7 +521,7 @@ export default function GadaiBaruPage() {
             </div>
             <button
               type="button"
-              onClick={() => setStep(4)}
+              onClick={() => setPreviewOpen(true)}
               className="w-full inline-flex items-center justify-center gap-sm px-xl py-2 rounded-md bg-surface-container text-on-surface hover:bg-surface-container-high font-label text-label-md transition-colors"
             >
               <span className="material-symbols-outlined text-title-md">
@@ -570,6 +532,120 @@ export default function GadaiBaruPage() {
           </aside>
         </div>
       </main>
+
+      {/* Receipt preview modal styled to match the Cek Taksiran modal */}
+      {previewOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="struk-title"
+          onClick={() => setPreviewOpen(false)}
+          className="fixed inset-0 z-50 bg-on-surface/45 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-xl"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="surface-card bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-lg w-full p-6 sm:p-2xl flex flex-col gap-lg load-reveal"
+          >
+            <div className="flex items-center justify-between">
+              <h3
+                id="struk-title"
+                className="font-headline text-headline-md text-on-surface"
+              >
+                Pratinjau struk gadai
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Tutup dialog"
+                className="w-9 h-9 rounded-full bg-surface-container text-on-surface hover:bg-surface-container-high flex items-center justify-center"
+              >
+                <span className="material-symbols-outlined text-title-md">
+                  close
+                </span>
+              </button>
+            </div>
+
+            <div className="bg-surface-container-low border border-outline-variant rounded-xl p-lg flex flex-col gap-md">
+              <div className="flex items-center justify-between gap-md">
+                <span className="font-body text-body-md text-on-surface-variant">
+                  Pinjaman pokok
+                </span>
+                <span className="font-headline text-headline-md text-primary tabular-nums shrink-0">
+                  {pinjaman || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-md pt-sm border-t border-outline-variant text-sm">
+                <span className="text-on-surface-variant">No. transaksi</span>
+                <span className="font-mono font-semibold text-on-surface">
+                  GD-2612-0301
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-md text-sm">
+                <span className="text-on-surface-variant">Nasabah</span>
+                <span className="font-label text-on-surface text-right">
+                  {nama || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-md text-sm">
+                <span className="text-on-surface-variant">Barang jaminan</span>
+                <span className="font-label text-on-surface text-right">
+                  {namaItem || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-md text-sm">
+                <span className="text-on-surface-variant">IMEI / SN</span>
+                <span className="font-mono text-on-surface text-right">
+                  {imei || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-md pt-sm border-t border-outline-variant text-sm">
+                <span className="text-on-surface-variant">
+                  Biaya admin &amp; jasa (30 hari)
+                </span>
+                <span className="font-title text-title-md text-on-surface tabular-nums shrink-0">
+                  Rp 450.000
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-md text-sm">
+                <span className="text-on-surface-variant">Jatuh tempo</span>
+                <span className="font-label text-on-surface tabular-nums shrink-0">
+                  {formattedTempo}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-sm bg-accent-yellow-soft rounded-lg p-md">
+              <span className="material-symbols-outlined text-title-md text-on-accent-yellow shrink-0">
+                info
+              </span>
+              <p className="font-body text-body-sm text-on-accent-yellow text-balance">
+                Simpan struk ini sebagai bukti sah transaksi gadai di Outlet
+                Jakarta Selatan — Kemang.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-md pt-xs">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                className="px-xl py-2 rounded-md bg-surface-container-lowest text-primary border border-primary hover:bg-primary-container font-label text-label-lg transition-colors"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="btn-primary-craft inline-flex items-center gap-sm px-xl py-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg"
+              >
+                <span className="material-symbols-outlined text-title-md">
+                  print
+                </span>
+                <span>Cetak</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </StaffShell>
   );
 }

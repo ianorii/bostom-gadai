@@ -31,28 +31,17 @@ export default function LoginPage() {
     }
 
     setFormError("");
-    router.push("/cek-pinjaman");
+    router.push("/dashboard");
   };
 
   return (
     <main className="min-h-screen flex items-center justify-center p-6 bg-[#FAF9F6] text-[#1C1917] font-body antialiased">
       <div className="w-full max-w-md surface-card bg-white border border-[#E7E5E4] rounded-xl p-8 sm:p-10 flex flex-col gap-7">
         <div className="flex flex-col items-center text-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-md bg-[#F9B826] text-[#1C1917] flex items-center justify-center font-display font-bold text-sm">
-              BG
-            </span>
-            <span className="font-display font-bold text-xl tracking-tight text-[#1C1917]">
-              Bostom <span className="text-[#C62828]">Gadai</span>
-            </span>
-          </div>
           <div className="flex flex-col gap-1">
             <h1 className="font-headline text-headline-lg text-[#1C1917]">
               Masuk Staf
             </h1>
-            <p className="font-body text-body-md text-[#57534E]">
-              Gunakan akun operasional Bostom Gadai Anda untuk melanjutkan.
-            </p>
           </div>
         </div>
 
@@ -71,7 +60,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-md text-[#1C1917]">
-              Username staf
+              Username
             </span>
             <input
               type="text"

@@ -46,7 +46,7 @@ export default function StaffShell({
     <div className="flex flex-col justify-between h-full p-lg bg-[#C62828] text-white">
       <div className="flex flex-col gap-xl">
         <Link
-          href="/cek-pinjaman"
+          href="/dashboard"
           onClick={onNavigate}
           className="flex items-center gap-2.5 px-sm py-xs group"
         >
@@ -59,6 +59,19 @@ export default function StaffShell({
         </Link>
 
         <nav aria-label="Menu operasional" className="flex flex-col gap-lg">
+          <div className="flex flex-col gap-xs">
+            <Link
+              href="/dashboard"
+              onClick={onNavigate}
+              className={navLinkClass("/dashboard")}
+            >
+              <span className="material-symbols-outlined text-title-md">
+                dashboard
+              </span>
+              <span className="font-label text-label-lg">Dashboard</span>
+            </Link>
+          </div>
+
           <div className="flex flex-col gap-xs">
             <span className="font-label text-label-sm text-white/60 px-md">
               GADAI

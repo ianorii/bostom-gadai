@@ -486,13 +486,13 @@ export default function CekPinjamanPage() {
                   Temuan non-normal
                 </span>
                 <span
-                  className={`font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                  className={`font-semibold tabular-nums ${
                     totalNonNormal > 0
-                      ? "bg-status-today-bg text-status-today-text"
-                      : "bg-status-success-bg text-status-success-text"
+                      ? "text-status-today-text"
+                      : "text-status-success-text"
                   }`}
                 >
-                  {totalNonNormal} temuan
+                  {totalNonNormal}
                 </span>
               </div>
             </div>
@@ -601,7 +601,7 @@ export default function CekPinjamanPage() {
         {/* Footer Actions */}
         <div className="flex items-center justify-end gap-md pb-xl">
           <Link
-            href="/"
+            href="/dashboard"
             className="inline-flex items-center justify-center px-xl py-2 rounded-md bg-surface-container-lowest text-primary border border-primary hover:bg-primary-container font-label text-label-lg transition-colors"
           >
             Batal
