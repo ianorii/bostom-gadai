@@ -1,26 +1,299 @@
+/* Stylesheet global berisi token warna, tipografi, radius, utilitas motion, dan reset ikon. */
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Brand tokens mapped for Tailwind v4 utility classes; keep --container-* aligned so max-w-* never collides with --spacing-*. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-primary: #C62828;
+  --color-on-primary: #FFFFFF;
+  --color-primary-soft: #FEF2F2;
+  --color-primary-container: #FEF2F2;
+  --color-on-primary-container: #991B1B;
+  --color-primary-hover: #A91E1E;
+  --color-accent-yellow: #F9B826;
+  --color-on-accent-yellow: #1C1917;
+  --color-accent-yellow-soft: #FEF9E7;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #FAF9F6;
+  --color-on-surface: #1C1917;
+  --color-on-surface-variant: #57534E;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #FAF9F6;
+  --color-surface-container: #F5F4F0;
+  --color-surface-container-high: #ECEAE4;
+  --color-outline: #D6D3D1;
+  --color-outline-variant: #E7E5E4;
+  --color-status-overdue-bg: #FEF2F2;
+  --color-status-overdue-text: #991B1B;
+  --color-status-today-bg: #FFF7ED;
+  --color-status-today-text: #9A3412;
+  --color-status-upcoming-bg: #F0F9FF;
+  --color-status-upcoming-text: #075985;
+  --color-status-success-bg: #F0FDF4;
+  --color-status-success-text: #166534;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-full: 9999px;
+
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-2xl: 32px;
+  --spacing-3xl: 48px;
+  --spacing-section: 80px;
+
+  --container-xs: 20rem;
+  --container-sm: 24rem;
+  --container-md: 28rem;
+  --container-lg: 32rem;
+  --container-xl: 36rem;
+  --container-2xl: 42rem;
+  --container-3xl: 48rem;
+  --container-4xl: 56rem;
+  --container-5xl: 64rem;
+  --container-6xl: 72rem;
+  --container-7xl: 80rem;
+
+  --font-display: var(--font-onest), "Onest", sans-serif;
+  --font-headline: var(--font-onest), "Onest", sans-serif;
+  --font-title: var(--font-onest), "Onest", sans-serif;
+  --font-body: var(--font-onest), "Onest", sans-serif;
+  --font-label: var(--font-onest), "Onest", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+
+  --text-display-lg: 60px;
+  --text-display-lg--line-height: 66px;
+  --text-display-lg--letter-spacing: -1.5px;
+  --text-display-lg--font-weight: 700;
+
+  --text-display-lg-mobile: 32px;
+  --text-display-lg-mobile--line-height: 38px;
+  --text-display-lg-mobile--letter-spacing: -0.75px;
+  --text-display-lg-mobile--font-weight: 700;
+
+  --text-display-md: 44px;
+  --text-display-md--line-height: 50px;
+  --text-display-md--letter-spacing: -1px;
+  --text-display-md--font-weight: 700;
+
+  --text-display-md-mobile: 28px;
+  --text-display-md-mobile--line-height: 34px;
+  --text-display-md-mobile--letter-spacing: -0.5px;
+  --text-display-md-mobile--font-weight: 700;
+
+  --text-headline-lg: 28px;
+  --text-headline-lg--line-height: 36px;
+  --text-headline-lg--letter-spacing: -0.4px;
+  --text-headline-lg--font-weight: 700;
+
+  --text-headline-md: 20px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.2px;
+  --text-headline-md--font-weight: 600;
+
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-title-md--letter-spacing: 0px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 28px;
+  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--letter-spacing: 0px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0px;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-md--font-weight: 600;
+
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.4px;
+  --text-label-sm--font-weight: 600;
+
+  --text-mono-sm: 13px;
+  --text-mono-sm--line-height: 18px;
+  --text-mono-sm--letter-spacing: 0px;
+  --text-mono-sm--font-weight: 500;
+
+  --transition-duration-state-change: 120ms;
+  --transition-duration-surface-enter: 220ms;
+  --transition-duration-surface-exit: 150ms;
+
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Disable vertical bounce overscroll so the fixed red sidebar never reveals a white gap on mobile or trackpad scroll. */
+html {
+  scroll-behavior: smooth;
+  overscroll-behavior-y: none;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
+  overscroll-behavior-y: none;
 }
+
+/* Solid white sticky header state activated after scrolling past the hero top edge. */
+.site-header {
+  transition: background-color 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.site-header.scrolled {
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom-color: #E7E5E4;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.05);
+}
+
+/* Staggered word reveal for the hero headline. */
+@keyframes wordReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.hero-word {
+  display: inline-block;
+  opacity: 0;
+  animation: wordReveal 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.load-reveal {
+  opacity: 0;
+  animation: fadeUp 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* IntersectionObserver target for below-the-fold sections. */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
+              transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Tactile press feedback for primary CTA buttons and interactive cards. */
+.btn-primary-craft {
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), background-color 140ms ease;
+}
+.btn-primary-craft:hover {
+  transform: translateY(-1px);
+}
+.btn-primary-craft:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.surface-card {
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1),
+              box-shadow 180ms ease,
+              border-color 180ms ease;
+}
+.surface-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: #C62828;
+  box-shadow: 0 6px 16px -8px rgba(28, 25, 23, 0.1);
+}
+
+/* Hide native summary disclosure triangle so the custom chevron rotates cleanly. */
+details summary::-webkit-details-marker {
+  display: none;
+}
+details[open] summary .faq-chevron {
+  transform: rotate(180deg);
+}
+.faq-chevron {
+  transition: transform 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-word,
+  .load-reveal,
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Ensure icons stay crisp at 1em without shifting inline baselines while the icon font loads. */
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Unlayered overrides guarantee standard max-w-* container widths beat Tailwind v4 spacing-key collisions. */
+.max-w-xs { max-width: 20rem; }
+.max-w-sm { max-width: 24rem; }
+.max-w-md { max-width: 28rem; }
+.max-w-lg { max-width: 32rem; }
+.max-w-xl { max-width: 36rem; }
+.max-w-2xl { max-width: 42rem; }
+.max-w-3xl { max-width: 48rem; }
+.max-w-4xl { max-width: 56rem; }
+.max-w-5xl { max-width: 64rem; }
+.max-w-6xl { max-width: 72rem; }
+.max-w-7xl { max-width: 80rem; }
