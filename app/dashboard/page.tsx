@@ -295,11 +295,6 @@ export default function DashboardPage() {
               <h2 className="font-headline text-headline-md text-[#1C1917]">
                 Transaksi Akan Jatuh Tempo
               </h2>
-              <p className="text-xs text-[#57534E] mt-0.5">
-                Menampilkan {totalRows === 0 ? 0 : startIndex + 1}–
-                {Math.min(startIndex + PAGE_SIZE, totalRows)} dari {totalRows}{" "}
-                transaksi sesuai filter aktif
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-md">
